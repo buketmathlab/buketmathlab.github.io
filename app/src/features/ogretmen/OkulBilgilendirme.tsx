@@ -76,7 +76,7 @@ export function OkulBilgilendirme() {
         {veri && (
           <article className="sk-okul-belge">
             <header className="flex items-center gap-4 border-b border-line pb-4">
-              <SchoolCrest boyut={96} dekoratif className="shrink-0" />
+              <SchoolCrest boyut={96} dekoratif acele className="shrink-0" />
               <div className="min-w-0">
                 <h1 className="font-display text-[22px] font-semibold text-ink">
                   {OKUL_BASLIK}

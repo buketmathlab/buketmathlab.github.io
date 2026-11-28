@@ -7,6 +7,19 @@ type Props = {
    * okuyucu okulun adını iki kez okur.
    */
   dekoratif?: boolean;
+  /**
+   * KÂĞIDA BASILACAK YERLERDE ZORUNLU.
+   *
+   * Tembel yükleme (`loading="lazy"`) görünür alanın DIŞINDAKİ görselleri
+   * indirmiyor. Yazdırırken belge 28 sayfa olabiliyor ve ilk ekrandan
+   * sonrası hiç yüklenmeden kâğıda basılıyor: arma boş çıkıyor.
+   * Öğretmenin bildirdiği hâl buydu — *"Sol üstte okul logosu neden
+   * çıkmıyor?"* — ve aynı kusur ilk çıktısında da vardı: ilk sayfalarda
+   * arma yok, 25. sayfada var (ekranı kaydırdıkça yüklenmişti).
+   *
+   * `EwaluFigure` bu dersi daha önce almıştı; arma atlanmıştı.
+   */
+  acele?: boolean;
   className?: string;
 };
 
@@ -27,7 +40,12 @@ const TAM_AD = 'Beşiktaş Arnavutköy Korkmaz Yiğit Anadolu Lisesi';
  * Görsel, beyaz kutu zemini dairesel maskeyle kaldırılmış hâlde üretilir
  * (bkz. scripts/varliklari-isle.mjs) — çizimin kendisine dokunulmaz.
  */
-export function SchoolCrest({ boyut = 120, dekoratif = false, className }: Props) {
+export function SchoolCrest({
+  boyut = 120,
+  dekoratif = false,
+  acele = false,
+  className,
+}: Props) {
   const taban = import.meta.env.BASE_URL;
   // En yakın üst çözünürlüğü seç, retina için 2 kat pay bırak.
   const kaynak = boyut <= 128 ? 256 : boyut <= 256 ? 512 : 1024;
@@ -39,8 +57,8 @@ export function SchoolCrest({ boyut = 120, dekoratif = false, className }: Props
       height={boyut}
       alt={dekoratif ? '' : TAM_AD}
       aria-hidden={dekoratif || undefined}
-      loading="lazy"
-      decoding="async"
+      loading={acele ? 'eager' : 'lazy'}
+      decoding={acele ? 'sync' : 'async'}
       className={className}
       style={{ width: boyut, height: boyut, display: 'block' }}
     />

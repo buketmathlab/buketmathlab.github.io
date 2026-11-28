@@ -893,7 +893,8 @@ console.log('--- H. Antetteki Ewalu maskotu ---');
   const m = await p.evaluate(() => {
     const yarimlar = [...document.querySelectorAll('.sk-veli-cizelge')];
     const gorseller = yarimlar.map((y) => y.querySelector('.sk-cizelge-maskot'));
-    const arma = yarimlar[0]?.querySelector('.sk-fis-muhru');
+    const armalar = yarimlar.map((y) => y.querySelector('.sk-fis-muhru'));
+    const arma = armalar[0];
     const mm = (px) => +(px / (96 / 25.4)).toFixed(2);
     return {
       yarim: yarimlar.length,
@@ -903,6 +904,10 @@ console.log('--- H. Antetteki Ewalu maskotu ---');
       kaynak: gorseller[0]?.currentSrc ?? '',
       maskotMm: gorseller[0] ? mm(gorseller[0].getBoundingClientRect().height) : 0,
       armaMm: arma ? mm(arma.getBoundingClientRect().height) : 0,
+      // ARMA DA ÖLÇÜLÜYOR — maskot ölçülüyordu, arma atlanmıştı.
+      armaAdet: armalar.filter(Boolean).length,
+      armaYuklenen: armalar.filter((a) => a && a.naturalWidth > 0).length,
+      armaTembel: armalar.filter((a) => a && a.loading !== 'eager').length,
     };
   });
 
@@ -910,6 +915,22 @@ console.log('--- H. Antetteki Ewalu maskotu ---');
   de(m.yuklenen === m.yarim, `H1: görsellerin hepsi yüklendi (${m.yuklenen}/${m.yarim})`);
   de(/okul-tam/.test(m.kaynak), `H1: öğretmenin istediği "okul" pozu — arkasında okul adı (${m.kaynak.split('/').pop()})`);
   de(m.tembel === 0, `H2: tembel yükleme kapalı — kâğıtta boş basmaz (${m.tembel} tembel)`);
+
+  /**
+   * H4 — OKUL ARMASI DA KÂĞITTA.
+   *
+   * Öğretmen sordu: *"Sol üstte okul logosu neden çıkmıyor?"* Arma
+   * `loading="lazy"` ile yükleniyordu; 28 sayfalık bir belgede ilk
+   * ekranın dışındaki armalar hiç indirilmiyor ve boş basıyor. İlk
+   * çıktısında ilk sayfalarda arma yoktu, 25. sayfada vardı — ekranı
+   * kaydırdıkça yüklenmişti. Maskotta bu ders H2'de alınmıştı, ARMADA
+   * ATLANMIŞTI: ölçüm neyi ölçüyorsa o düzeliyor.
+   */
+  de(m.armaAdet === m.yarim, `H4: arma her parçanın antetinde (${m.armaAdet}/${m.yarim})`);
+  de(m.armaYuklenen === m.yarim,
+     `H4: armaların hepsi yüklendi (${m.armaYuklenen}/${m.yarim})`);
+  de(m.armaTembel === 0,
+     `H4: armada tembel yükleme kapalı — kâğıtta boş basmaz (${m.armaTembel} tembel)`);
   de(
     m.maskotMm <= m.armaMm + 0.1,
     `H3: maskot anteti büyütmüyor — ${m.maskotMm} mm ≤ arma ${m.armaMm} mm`,

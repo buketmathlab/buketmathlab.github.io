@@ -385,7 +385,7 @@ export function SinifYazdirma() {
                           yüzden mühür ve okul adı fişin kendi üstünde —
                           tek başına kaldığında da resmî bir kâğıt. */}
                       <div className="flex items-center gap-3 border-b border-ink/20 pb-2">
-                        <SchoolCrest boyut={96} dekoratif className="sk-fis-muhru shrink-0" />
+                        <SchoolCrest boyut={96} dekoratif acele className="sk-fis-muhru shrink-0" />
                         <div className="min-w-0">
                           <p className="font-display text-[11px] font-semibold uppercase leading-tight tracking-[0.06em] text-ink">
                             {OKUL_ADI}
@@ -569,7 +569,7 @@ function VeliCizelgeleri({
                 "künyeye sızmış ad" sanarlardı — nitekim ilk koşuda tam
                 bunu yaptılar. */}
             <div className="sk-cizelge-antet flex items-center gap-3 border-b border-ink/20 pb-2">
-              <SchoolCrest boyut={96} dekoratif className="sk-fis-muhru shrink-0" />
+              <SchoolCrest boyut={96} dekoratif acele className="sk-fis-muhru shrink-0" />
               <div className="min-w-0">
                 <p className="font-display text-[11px] font-semibold uppercase leading-tight tracking-[0.06em] text-ink">
                   {OKUL_ADI}
@@ -841,7 +841,7 @@ function Kunye({ baslik, sinif, an }: { baslik: string; sinif: string; an: Date 
   return (
     <div className="sk-cikti-kunye hidden print:block">
       <div className="flex flex-col items-center text-center">
-        <SchoolCrest boyut={96} dekoratif />
+        <SchoolCrest boyut={96} dekoratif acele />
         <p className="sk-cikti-okul mt-2 font-display text-[16px] font-semibold uppercase tracking-[0.08em] text-ink">
           {OKUL_ADI}
         </p>
