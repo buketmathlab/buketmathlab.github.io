@@ -1,4 +1,5 @@
 import { SekizWordmark } from '@/components/brand/SekizWordmark';
+import { useYazdir } from '@/hooks/useYazdir';
 import {
   AYDINLATMA_BASLIK,
   AYDINLATMA_BOLUMLERI,
@@ -15,6 +16,7 @@ import {
  * (denetim öncesi incelemenin önerisi).
  */
 export function Aydinlatma() {
+  const yazdir = useYazdir();
   return (
     <main className="mx-auto w-full max-w-[720px] px-4 py-8 print:py-0">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
@@ -23,7 +25,7 @@ export function Aydinlatma() {
         </a>
         <button
           type="button"
-          onClick={() => window.print()}
+          onClick={() => yazdir()}
           className="inline-flex min-h-[44px] items-center rounded-sk-md border border-line bg-surface px-4 text-[15px] font-semibold text-ink hover:border-ink-soft"
         >
           Yazdır

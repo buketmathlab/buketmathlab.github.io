@@ -7,6 +7,7 @@ import { GenelOzet, Kutucuk } from '@/features/genel/GenelOzet';
 import { listeDurumu, useMudurPaneli } from '@/features/mudur/mudur-baglam';
 import { useOturum } from '@/hooks/oturum-baglam';
 import { useVeri } from '@/hooks/useVeri';
+import { useYazdir } from '@/hooks/useYazdir';
 import { OKUL_ADI } from '@/lib/sinif-yazdirma-metni';
 import { ortalamaYazisi } from '@/lib/odev-kiyasi-metni';
 import type { ProjeRaporu as ProjeRaporuVerisi } from '@/types/api';
@@ -40,6 +41,7 @@ function oran(pay: number, payda: number): string {
 export function ProjeRaporu() {
   const { oturum } = useOturum();
   const panel = useMudurPaneli();
+  const yazdir = useYazdir();
   const rapor = useVeri<ProjeRaporuVerisi>('proje_raporu', { p_token: oturum?.token });
   const r =
     rapor.veri && typeof rapor.veri === 'object' && 'kayit' in rapor.veri ? rapor.veri : null;
@@ -52,7 +54,7 @@ export function ProjeRaporu() {
           baslik="Proje raporu"
           aciklama="Okul Gelişim Projesi izleme-değerlendirme için SEKİZ'in sayıları. Yazdırıp ya da PDF olarak kaydedip dosyaya ekleyebilirsiniz."
           eylem={
-            <Button onClick={() => window.print()} disabled={!r}>
+            <Button onClick={() => yazdir()} disabled={!r}>
               Yazdır / PDF
             </Button>
           }

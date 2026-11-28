@@ -6,6 +6,7 @@ import { Tag } from '@/components/ui/Tag';
 import { AsyncBoundary } from '@/components/ui/Durumlar';
 import { useOturum } from '@/hooks/oturum-baglam';
 import { useVeri } from '@/hooks/useVeri';
+import { useYazdir } from '@/hooks/useYazdir';
 import type { AnalizKonu, AnalizKova, SinifAnalizi as Analiz } from '@/types/api';
 
 const GUN = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short' });
@@ -43,6 +44,7 @@ export function SinifAnalizi({ geriYol }: { geriYol?: (id: string) => string } =
   const { id = '' } = useParams();
   const { oturum } = useOturum();
   const git = useNavigate();
+  const yazdir = useYazdir();
 
   // Tarih aralığı: boşken sunucu son 12 haftayı veriyor. Dönem analizi
   // için öğretmen iki tarihi kendisi seçiyor (MEB takvimi her yıl
@@ -68,7 +70,7 @@ export function SinifAnalizi({ geriYol }: { geriYol?: (id: string) => string } =
           <Button tur="sade" olcu="sm" onClick={() => git(geriYol ? geriYol(id ?? '') : `/ogretmen/siniflar/${id}`)}>
             ← Sınıf
           </Button>
-          {veri && <Button onClick={() => window.print()}>Yazdır</Button>}
+          {veri && <Button onClick={() => yazdir()}>Yazdır</Button>}
         </div>
 
         <Card className="mb-4">

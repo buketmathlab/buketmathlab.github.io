@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import './styles/fontlar.css';
 import './styles/index.css';
 
+import { ToastSaglayici } from './components/ui/Toast';
 import { Aydinlatma } from './pages/Aydinlatma';
 
 /**
@@ -15,8 +16,19 @@ import { Aydinlatma } from './pages/Aydinlatma';
 const kok = document.getElementById('root');
 if (!kok) throw new Error('#root bulunamadı');
 
+/**
+ * TOAST SAĞLAYICI BURADA DA GEREKİYOR: sayfanın "Yazdır" düğmesi
+ * `useYazdir`den geçiyor ve ana ekrana eklenmiş uygulamada yazdırmanın
+ * çalışmadığını bildirimle söylüyor. Bu sayfa uygulamanın kapsamı
+ * içinde (`/yeni/aydinlatma/`), yani oraya standalone kipte de
+ * girilebiliyor. Sağlayıcı yoksa `useToast` hata fırlatır ve sayfa hiç
+ * açılmaz — bir yazdırma uyarısı uğruna aydınlatma metnini kaybetmek
+ * olmaz.
+ */
 createRoot(kok).render(
   <StrictMode>
-    <Aydinlatma />
+    <ToastSaglayici>
+      <Aydinlatma />
+    </ToastSaglayici>
   </StrictMode>,
 );

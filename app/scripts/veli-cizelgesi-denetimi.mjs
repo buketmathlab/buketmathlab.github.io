@@ -136,6 +136,8 @@ const bozuk = (m) => { hata++; console.log(`  ✗ ${m}`); };
 const de = (kosul, m) => (kosul ? tamam(m) : bozuk(m));
 
 const { chromium } = await import('/opt/node22/lib/node_modules/playwright/index.mjs');
+const { writeFile } = await import('node:fs/promises');
+const { join } = await import('node:path');
 const KOK = 'http://127.0.0.1:8788/yeni/';
 
 const SAHIP = { id: 's', ad: 'Buket Topuzoğlu', sahip: true, vekalet: false, vekil: null };
@@ -177,7 +179,16 @@ const KIYAS = {
  * `odevSayisi` ile uzatılabiliyor: C3 (taşma) gerçekten çok ödev
  * istiyor, A grubu ise okunur bir tablo.
  */
-function cizelge({ odevSayisi = 3, yeniAlanlar = true, enKotu = false } = {}) {
+/**
+ * `ogrenciSayisi`: gerçek bir sınıf kadar öğrenci üretir.
+ *
+ * NEDEN VAR: kusur İKİ öğrenciyle görünmüyordu. Öğretmenin 25 kişilik
+ * 9A çıktısında hiçbir sayfa sonu yoktu; iki öğrencilik fikstürle
+ * ölçtüğümüz için denetim yıllarca yeşil kalabilirdi. Sayfa sayısını
+ * öğrenci sayısına eşitleyen kapı ancak sınıf büyüdükçe anlam taşıyor.
+ */
+function cizelge({ odevSayisi = 3, yeniAlanlar = true, enKotu = false,
+                   ogrenciSayisi = 2 } = {}) {
   const odevler = Array.from({ length: odevSayisi }, (_, i) => {
     const o = {
       id: `d${i + 1}`,
@@ -226,6 +237,22 @@ function cizelge({ odevSayisi = 3, yeniAlanlar = true, enKotu = false } = {}) {
     };
   };
 
+  // İlk iki öğrencinin ARDINA klonlar: sınıf gerçek boyuta çıksın.
+  const fazladan = Array.from({ length: Math.max(0, ogrenciSayisi - 2) }, (_, i) => ({
+    id: `o${i + 3}`, ad: `${BIR} ${i + 3}`, ogrenci_no: String(703 + i), tur: 'okul',
+    ortalama: 62.5, yapti: 1, yapmadi: 1, ortalama_yapan: 75, ortalama_tum: 62.5,
+    yapilan: 1, yapilmayan: 1, calisma_sayisi: 0, calisma_yapilan: 0,
+    puanlar: odevler.map((d, j) => hucre(d.id, j)),
+    ...(yeniAlanlar
+      ? {
+        eksik_konular: enKotu
+          ? ['Çarpanlara Ayırma ve Özdeşlikler', 'Köklü İfadelerde İşlemler',
+             'Oran Orantı ve Doğru Orantı']
+          : ['Üslü sayılar'],
+      }
+      : {}),
+  }));
+
   return {
     sinif: { id: 'c1', ad: '7C', ozel: false, arsiv: false, ogretmenler: ['Buket Topuzoğlu'] },
     kapsam: 'ogretmen',
@@ -255,15 +282,30 @@ function cizelge({ odevSayisi = 3, yeniAlanlar = true, enKotu = false } = {}) {
         puanlar: odevler.map((d) => ({ odev_id: d.id, durum: 'gonderdi', puan: 100 })),
         ...(yeniAlanlar ? { eksik_konular: [] } : {}),
       },
+      ...fazladan,
     ],
     aylar: [{ ay: '2026-11', odev_sayisi: odevSayisi, ortalama: 80, gonderim_orani: 90 }],
   };
 }
 
-async function kur(uclar, en = 1280) {
+/**
+ * `uygulamaKipi`: ana ekrana eklenmiş iOS/iPadOS uygulamasını taklit eder.
+ *
+ * Bu kipte gerçek Safari `window.print()`i SESSİZCE yutuyor; öğretmen de
+ * tam bunu bildirdi ("bir şey açılmıyor"). Kaptaki tarayıcı Chromium ve
+ * WebKit kurulu değil, yani davranışı birebir üretemiyoruz — ölçülen şey
+ * ÜRÜNÜN KARARI: `navigator.standalone` doğruyken ekran yazdırmayı
+ * çağırmak yerine nedenini söylüyor mu?
+ */
+async function kur(uclar, en = 1280, { uygulamaKipi = false } = {}) {
   const b = await chromium.launch();
   const s = await b.newContext({ viewport: { width: en, height: 1000 } });
-  await s.addInitScript(({ oturum, uclar }) => {
+  await s.addInitScript(({ oturum, uclar, uygulamaKipi }) => {
+    if (uygulamaKipi) {
+      Object.defineProperty(window.navigator, 'standalone', {
+        value: true, configurable: true,
+      });
+    }
     localStorage.setItem('sekiz_oturum', JSON.stringify(oturum));
     const asil = window.fetch;
     const json = (o) => new Response(JSON.stringify(o), {
@@ -297,7 +339,7 @@ async function kur(uclar, en = 1280) {
     // tarayıcının kendi penceresini değil.
     window.__basildi = 0;
     window.print = () => { window.__basildi++; };
-  }, { oturum: OTURUM, uclar });
+  }, { oturum: OTURUM, uclar, uygulamaKipi });
   const p = await s.newPage();
   p.on('pageerror', (e) => bozuk(`sayfa hatası: ${e.message}`));
   await p.goto(`${KOK}#/ogretmen/ogrenciler/yazdir/c1`, { waitUntil: 'networkidle' });
@@ -435,11 +477,11 @@ const KULLANILABILIR = 297 - 2 * 10;
  * `kodlu` ise veli kodları onaylanıp getiriliyor: giriş bloğu çiziliyor,
  * ızgara `--tam` moduna geçiyor (kâğıt başına bir öğrenci).
  */
-async function kagitOlcusu({ odevSayisi, kodlu }) {
+async function kagitOlcusu({ odevSayisi, kodlu, ogrenciSayisi = 2 }) {
   const uclar = {
     ben_kimim: SAHIP,
     sinif_ogrenci_ozeti: OZET,
-    sinif_not_cizelgesi: cizelge({ odevSayisi, enKotu: true }),
+    sinif_not_cizelgesi: cizelge({ odevSayisi, enKotu: true, ogrenciSayisi }),
   };
   if (kodlu) uclar.ogrenci_kodlari = { veli: 'VELI111', ogrenci: 'OGR999' };
   // KÂĞIDIN GENİŞLİĞİNDE ÖLÇÜLÜYOR: A4 210 − 2 × 10 mm = 190 mm = 718 px.
@@ -471,7 +513,6 @@ async function kagitOlcusu({ odevSayisi, kodlu }) {
       enBuyukMm: mm(Math.max(...boylar, 0)),
       // 1 px pay: alt piksel yuvarlamaları taşma sayılmasın.
       tasan: yarimlar.filter((y) => y.scrollHeight > y.clientHeight + 1).length,
-      tekSutun: getComputedStyle(izgara).gridTemplateColumns.split(' ').length === 1,
       // Antetteki künye: ekranda ne yazıyorsa o.
       kunye: yarimlar[0]?.innerText.split('\n').slice(0, 3).join(' ') ?? '',
       // Parça başına satır: SABİTİ ÖLÇÜM OKUYOR, denetim onu yazmıyor.
@@ -480,6 +521,19 @@ async function kagitOlcusu({ odevSayisi, kodlu }) {
       // Kâğıt başına bir öğrenci: her çizelgeden sonra yeni sayfa.
       sayfaKesmesi: yarimlar.slice(0, -1).every(
         (y) => getComputedStyle(y).breakAfter === 'page'),
+      /**
+       * C5 — SAYFA SONUNUN TAŞIYICISI NORMAL AKIŞTA BLOK KUTU MU?
+       *
+       * Bu denetimin Chromium'da göremediği kusur tam buydu:
+       * `break-after: page` bir IZGARA ÖĞESİNDEydi. Chromium uyguluyor,
+       * WebKit yok sayıyor — öğretmenin Safari'den aldığı çıktıda
+       * hiçbir sayfa sonu oluşmadı ve bir öğrencinin satırları öbürünün
+       * kâğıdına taştı. Kapta WebKit yok, yani davranışı koşturamıyoruz;
+       * ama İHLAL EDİLEN DEĞİŞMEZ motor bağımsız ve burada ölçülüyor.
+       */
+      ebeveynDisplay: izgara ? getComputedStyle(izgara).display : '',
+      // C6 — WebKit payandası (eski ad) sessizce silinmesin.
+      eskiAd: yarimlar[0] ? getComputedStyle(yarimlar[0]).pageBreakAfter : '',
     };
   });
 
@@ -498,6 +552,20 @@ async function kagitOlcusu({ odevSayisi, kodlu }) {
     margin: { top: '10mm', bottom: '10mm', left: '10mm', right: '10mm' },
   });
   olcu.sayfa = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length;
+
+  /**
+   * A4_CIKTI verilirse ölçülen PDF diske de yazılıyor.
+   *
+   * Sayı yeşil diye kâğıt doğru sayılmıyor: öğretmen çıktıyı GÖZÜYLE
+   * görmeli. Denetimin bastığı PDF'i ayrıca üretmek, iki ayrı kâğıt
+   * olma riski demekti — ölçülen dosyanın ta kendisi gönderiliyor.
+   */
+  if (process.env.A4_CIKTI) {
+    const ad = `cizelge-${kodlu ? 'kodlu' : 'kodsuz'}-${ogrenciSayisi}ogrenci-`
+      + `${odevSayisi}odev.pdf`;
+    await writeFile(join(process.env.A4_CIKTI, ad), pdf);
+    console.log(`  · A4 yazıldı: ${ad} (${olcu.sayfa} sayfa)`);
+  }
 
   await p.emulateMedia({ media: 'screen' });
   await b.close();
@@ -526,7 +594,21 @@ async function kagitOlcusu({ odevSayisi, kodlu }) {
    */
   const kodsuz = await kagitOlcusu({ odevSayisi: 40, kodlu: false });
   console.log(`  · kodsuz parça başına ${kodsuz.parcaSatiri} satır`);
-  de(kodsuz.tekSutun, 'C1: kâğıtta tek sütun');
+  /**
+   * C5 — ÖĞRETMENİN BİLDİRDİĞİ KUSURUN KAPISI.
+   *
+   * Sayfa sonu ızgara/flex ÖĞESİNE verilirse WebKit onu yok sayıyor ve
+   * çıktıda hiç sayfa sonu oluşmuyor. Bu satır kırmızı yanıyorsa kâğıt
+   * Safari'de bozuktur — Chromium'un yeşil sayfa sayısına ALDANMAYIN.
+   */
+  de(
+    kodsuz.ebeveynDisplay === 'block',
+    `C5: çizelgeler normal akışta (ızgara/flex DEĞİL) — display: ${kodsuz.ebeveynDisplay}`,
+  );
+  de(
+    kodsuz.eskiAd === 'always',
+    `C6: WebKit payandası (page-break-after) yerinde — ${kodsuz.eskiAd}`,
+  );
   de(
     kodsuz.enBuyukMm <= KULLANILABILIR,
     `C1: KODSUZ — en uzun çizelge A4'e sığıyor: ${kodsuz.enBuyukMm} mm / ${KULLANILABILIR} mm `
@@ -575,6 +657,26 @@ async function kagitOlcusu({ odevSayisi, kodlu }) {
     kucuk.sayfa === kucuk.adet && kucuk.adet === 2,
     `C4: iki öğrenci → tam iki kâğıt, sonda boş sayfa yok `
     + `(${kucuk.adet} parça / ${kucuk.sayfa} sayfa)`,
+  );
+
+  /**
+   * GERÇEK SINIF BOYUTU — öğretmenin bildirdiği kusurun ölçeği.
+   *
+   * 9A 25 kişi ve haftada 7 ödev; aldığı çıktı 26 sayfaydı, yani her
+   * kâğıtta iki çocuğun bilgisi vardı. İKİ ÖĞRENCİYLE ölçmek bunu
+   * göstermeye yetmiyordu: kusur ancak sınıf büyüyünce sayıya dönüşüyor.
+   * Beklenen: 25 öğrenci → 25 parça → TAM 25 kâğıt.
+   */
+  // KODLU: öğretmenin gerçekten bastığı hâl — giriş bloğu kâğıtta.
+  const sinif = await kagitOlcusu({ odevSayisi: 7, kodlu: true, ogrenciSayisi: 25 });
+  de(
+    sinif.adet === 25,
+    `C4s: 25 öğrenci → 25 çizelge parçası (${sinif.adet})`,
+  );
+  de(
+    sinif.sayfa === sinif.adet,
+    `C4s: GERÇEK SINIF — öğrenci başına tam bir kâğıt: `
+    + `${sinif.adet} çizelge / ${sinif.sayfa} sayfa`,
   );
 }
 
@@ -946,6 +1048,92 @@ console.log('--- J. Kapsam basmadan önce söyleniyor (0092) ---');
     await p.emulateMedia({ media: 'screen' });
     await b.close();
   }
+}
+
+// ===========================================================================
+console.log('--- K. Uygulama kipinde sessiz düğme yok ---');
+// ===========================================================================
+{
+  /**
+   * ÖĞRETMENİN BİLDİRDİĞİ KUSUR: "Veli çizelgeleri sekmesine
+   * tıkladığımda bir şey açılmıyor." Üç düğme de ölüydü, hiçbiri kapalı
+   * görünmüyordu ve hiçbir hata çıkmıyordu.
+   *
+   * Sebep ürün kodunda değil platformdaydı: ana ekrana eklenmiş bir
+   * uygulamada iOS/iPadOS Safari `window.print()`i sessizce yutuyor.
+   * Çözüm yazdırmayı çalıştırmak DEĞİL — bunu yapamıyoruz — öğretmene
+   * nedenini ve ne yapacağını söylemek.
+   *
+   * Bu grup üç şeyi birden ölçüyor, çünkü ikisi tek başına yetersiz:
+   *  K1  yazdırma ÇAĞRILMIYOR (sessizce yutulacak bir çağrı yapılmıyor),
+   *  K2  ekranda neden yazıyor ve çözüm olarak adres veriliyor,
+   *  K3  ekranın durumu boşuna değişmiyor (bölüm seçilmiyor).
+   *
+   * B2 bu grubun kontrolü: NORMAL tarayıcıda yazdırma bir kez çağrılıyor.
+   * İkisi birlikte "her zaman engelle" diye bir gerileme bırakmıyor.
+   */
+  const { b, p } = await kur({
+    ben_kimim: SAHIP, sinif_ogrenci_ozeti: OZET, sinif_not_cizelgesi: cizelge(),
+  }, 1280, { uygulamaKipi: true });
+
+  /** Yazdırma kipinde hangi bölümlerin kâğıda çıkacağı. */
+  const kagitDurumu = async () => {
+    await p.emulateMedia({ media: 'print' });
+    await p.waitForTimeout(200);
+    const d = await p.evaluate(() => {
+      const gorunur = (s) => {
+        const e = document.querySelector(s);
+        if (!e) return false;
+        const r = e.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      };
+      return {
+        liste: gorunur('.sk-yazdirma-tablo'),
+        fis: gorunur('.sk-veli-fis'),
+        cizelge: gorunur('.sk-veli-cizelge'),
+      };
+    });
+    await p.emulateMedia({ media: 'screen' });
+    return d;
+  };
+
+  const once = await kagitDurumu();
+
+  for (const dugme of [
+    'Veli çizelgelerini yazdır',
+    'Sınıf listesini yazdır',
+    'Veli fişlerini yazdır',
+  ]) {
+    const d = p.getByRole('button', { name: dugme });
+    de(await d.isEnabled(), `K0 ${dugme}: düğme açık`);
+    await d.click();
+    await p.waitForTimeout(400);
+  }
+
+  const bas = await p.evaluate(() => window.__basildi);
+  de(bas === 0, `K1: uygulama kipinde yazdırma HİÇ çağrılmadı (${bas})`);
+
+  de(await icerir(p, 'ana ekrana eklenen uygulamada çalışmıyor'),
+     'K2: neden ekranda yazılı');
+  de(await icerir(p, 'sekizkyal.com'), 'K2: çözüm olarak adres veriliyor');
+
+  /**
+   * K3: EKRANIN DURUMU BOŞUNA DEĞİŞMEDİ.
+   *
+   * Bu satır iki kez yanlış yazıldı ve ikisinde de ÜRÜN DOĞRU, ÖLÇÜM
+   * YANLIŞTI. Önce blokların DOM'da olup olmadığına baktı (üçü de hep
+   * çiziliyor), sonra yazdırma kipinde görünürlüğe baktı (hiç
+   * tıklanmamışken üçü de açık — bölüm seçilince ÖBÜRLERİ düşüyor).
+   * Doğru soru şu: yazdırma açılmayacaksa ekran tıklamadan ÖNCEKİ
+   * hâlinde mi kaldı?
+   */
+  const sonra = await kagitDurumu();
+  de(
+    JSON.stringify(once) === JSON.stringify(sonra),
+    `K3: ekranın durumu boşuna değişmedi (${JSON.stringify(once)} → ${JSON.stringify(sonra)})`,
+  );
+
+  await b.close();
 }
 
 console.log('');

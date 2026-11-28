@@ -5,6 +5,7 @@ import { AsyncBoundary } from '@/components/ui/Durumlar';
 import { SchoolCrest } from '@/components/brand/SchoolCrest';
 import { useOturum } from '@/hooks/oturum-baglam';
 import { useVeri } from '@/hooks/useVeri';
+import { useYazdir } from '@/hooks/useYazdir';
 import {
   ONAM_BASLIK,
   ONAM_BOLUMLERI,
@@ -46,6 +47,7 @@ export function OnamDokumu({ geriYol }: { geriYol?: (id: string) => string } = {
   const { id = '' } = useParams();
   const { oturum } = useOturum();
   const git = useNavigate();
+  const yazdir = useYazdir();
 
   const { veri, durum, hata, yenile } = useVeri<OnamDokumuTipi>('onam_dokumu', {
     p_token: oturum?.token,
@@ -63,7 +65,7 @@ export function OnamDokumu({ geriYol }: { geriYol?: (id: string) => string } = {
           <Button tur="sade" olcu="sm" onClick={() => git(geriYol ? geriYol(id ?? '') : `/ogretmen/veliler/sinif/${id}`)}>
             ← Sınıf
           </Button>
-          {veri && <Button onClick={() => window.print()}>Yazdır</Button>}
+          {veri && <Button onClick={() => yazdir()}>Yazdır</Button>}
         </div>
         <p className="mb-4 text-[14px] leading-relaxed text-muted">
           Yazdırma penceresinde hedef olarak <strong>“PDF olarak kaydet”</strong>i

@@ -10,6 +10,7 @@ import { SekizWordmark } from '@/components/brand/SekizWordmark';
 import { useBenKimim } from '@/hooks/useBenKimim';
 import { useOturum } from '@/hooks/oturum-baglam';
 import { useVeri } from '@/hooks/useVeri';
+import { useYazdir } from '@/hooks/useYazdir';
 import { Dialog } from '@/components/ui/Dialog';
 import { useToast } from '@/components/ui/toast-baglam';
 import { rpc } from '@/services/supabase';
@@ -117,13 +118,13 @@ export function SinifYazdirma() {
     (v) => v.ogrenciler.length === 0,
   );
 
+  /**
+   * Bölümü seçip yazdırmayı `useYazdir` açıyor — çizim bekleme ve
+   * "uygulamada yazdırma çalışmıyor" uyarısı orada, tek yerde.
+   */
+  const yazdirmayiAc = useYazdir();
   function yazdir(hangi: 'liste' | 'fis' | 'cizelge') {
-    setBolum(hangi);
-    // Bir çizim beklemek şart: `print()` aynı karede çağrılırsa tarayıcı
-    // ESKİ ağacı basar ve öbür bölüm kâğıda çıkar.
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => window.print());
-    });
+    yazdirmayiAc(() => setBolum(hangi));
   }
 
   /**
@@ -553,7 +554,11 @@ function VeliCizelgeleri({
         </p>
       </div>
 
-      <div className="sk-cizelge-izgara mt-4 grid gap-3 print:mt-0">
+      {/* IZGARA DEĞİL, BLOK AKIŞ — kasıtlı. `break-after: page` bir ızgara
+          öğesinde WebKit'te yok sayılıyor ve çıktıda sayfa sonu hiç
+          oluşmuyordu (gerekçe `styles/index.css`te, `.sk-cizelge-izgara`
+          başlığında). `grid`/`flex` geri konursa kâğıt yine bozulur. */}
+      <div className="sk-cizelge-izgara mt-4 space-y-3 print:mt-0 print:space-y-0">
         {yarimlar.map((y) => (
           <div key={y.anahtar} className="sk-veli-cizelge rounded-sk-sm border border-line p-4">
             {/* ÇİZELGENİN KENDİ ANTETİ: kesilip tek başına gittiğinde de

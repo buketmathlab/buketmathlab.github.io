@@ -8258,3 +8258,87 @@ A grubunda **altı ölçüm birden** kırmızı yandı — ürün doğruydu. Kon
 `icerir` ile Türkçe-duyarlı hâle getirildi. **Bu denetimde ikinci kez**
 aynı ders (ilki F2'ydi): bir ölçüm metni ekrandan okuyorsa, ekranın
 büyük/küçük harf dönüşümünü de hesaba katmak zorunda.
+
+---
+
+## Kâğıtta sayfa sonu hiç oluşmadı — tek motorda yeşil olmanın bedeli (28 Kasım)
+
+Öğretmen yarın basacağı 9A çıktısını aldı ve kâğıt kullanılamazdı:
+
+> *"Bir öğrencinin bilgileri diğer öğrencinin sayfasına, yani A4'üne
+> geçiyor. Her bir öğrencinin bilgileri tek bir A4'te olmalı… Yarın
+> çıktı alırken hiçbir işe yaramaz."*
+
+26 sayfalık çıktıda **hiçbir yerde sayfa sonu yoktu**: metin kâğıt
+bitiminde ortadan kesiliyor, bir sonraki öğrencinin anteti aynı kâğıdın
+altında başlıyordu. Bu bir tasarım kusuru değil **gizlilik kusuru**:
+çizelge tek veliye veriliyor ve her kâğıt iki çocuğun bilgisini
+taşıyordu.
+
+### Kök sebep: sayfa sonu bir IZGARA ÖĞESİNE verilmişti
+
+Çizelgeler tek sütunlu bir CSS ızgarasındaydı ve kural ızgara
+**öğelerinin** üzerindeydi:
+
+```css
+.sk-veli-cizelge { break-after: page; }   /* ızgara öğesi */
+```
+
+**Blink (Chrome/Chromium) bunu uyguluyor, WebKit (Safari) yok sayıyor.**
+Safari kuralı düşürünce `break-inside: avoid` de düştü — metnin satır
+ortasından kesilmesinin sebebi bu.
+
+Ürünün kendi çalışan deseni teşhisin kanıtıydı: kod fişleri üretimde
+sorunsuz basılıyor ve orada kural **normal akıştaki blok kutuda**
+(`.sk-fis-sayfa`). Aradaki tek fark buydu. Çizelge listesi bloğa
+çevrildi (`display: block`, `space-y-3`), eski adlar (`page-break-*`)
+payanda olarak eklendi.
+
+**Kural: sayfa sonu ve `break-inside` asla bir ızgara ya da flex
+öğesine verilmez — taşıyıcı normal akışta blok kutu olmalı.**
+
+### Denetim neden görmedi — bu turun asıl dersi
+
+C4 gerçek `page.pdf()` sayfasını sayıyordu ve **yeşildi**. İki sebeple:
+
+1. **Tek motor.** Denetim Chromium'da koşuyor, kapta WebKit yok.
+   Chromium kuralı uyguladığı için ölçüm kusuru göremezdi.
+2. **Fikstür iki öğrenciydi.** Kusur ancak sınıf büyüdükçe sayıya
+   dönüşüyor; iki öğrenciyle sayfa sayısı tesadüfen tutabiliyordu.
+
+Kapatılan açık: **motor bağımsız değişmez ölçülüyor.** İhlal edilen şey
+"Safari şöyle davranır" değil, "sayfa sonu blok kutuda olmalı"ydı —
+ve bu her motorda ölçülebilir:
+
+- **C5** — sayfa sonunu taşıyan kutunun ebeveyni `display: block`.
+- **C6** — WebKit payandası (`page-break-after`) yerinde.
+- **C4s** — gerçek sınıf boyutu: 25 öğrenci, veli kodlu → **tam 25
+  kâğıt**. Fikstüre `ogrenciSayisi` eklendi.
+
+> Tek motorda yeşil olmak, kâğıdın doğru olduğu anlamına gelmiyor.
+
+### Aynı kök sebep veli fişlerinde de duruyor
+
+`.sk-veli-fis` da bir ızgara öğesi ve `break-inside: avoid` orada da
+WebKit'te düşüyor — Safari'de bir fiş sayfa ortasından bölünebilir.
+Ayrı turda düzeltilecek; `.sk-fis-sayfa`, `.sk-onam-*`, `.sk-rapor` ve
+tablo satırları etkilenmiyor (hepsi blok kutu ya da tablo satırı).
+
+### Yan tur: uygulama kipinde sessiz yazdırma düğmesi
+
+Aynı gün bildirilen ikinci kusur: *"Veli çizelgeleri sekmesine
+tıkladığımda bir şey açılmıyor."* Üç düğme de ölüydü, hiçbiri kapalı
+görünmüyordu, hata da çıkmıyordu. Sebep yine platformda: ana ekrana
+eklenmiş bir uygulamada iOS/iPadOS Safari `window.print()`i **sessizce
+yutuyor**.
+
+Yazdırmayı çalıştıramayız; sessizliği kaldırabiliriz. `window.print()`
+artık doğrudan çağrılmıyor — **yedi ekranın hepsi `useYazdir`den
+geçiyor** ve uygulama kipinde nedeni ve çözümü söyleyen bir bildirim
+çıkıyor.
+
+Tespit **yalnız `navigator.standalone`** ile yapılıyor.
+`matchMedia('(display-mode: standalone)')` cazipti ama masaüstü
+Chrome/Edge'de kurulmuş bir PWA'da da `true` döner — orada yazdırma
+ÇALIŞIYOR. **Çalışan bir şey için "çalışmıyor" demek, hiç uyarmamaktan
+kötü.** Karar birim testiyle kilitli.

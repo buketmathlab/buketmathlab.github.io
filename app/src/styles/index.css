@@ -341,10 +341,26 @@
    yükseklik verilseydi uzun bir ödev başlığı ya da fazla satır kâğıtta
    SESSİZCE kırpılırdı — ve bu kâğıt veliye gidiyor.
    =========================================================================== */
+/* ===========================================================================
+   SAYFA SONU ASLA IZGARA/FLEX ÖĞESİNE VERİLMEZ.
+
+   Bu liste ÖNCE bir CSS ızgarasıydı (tek sütun) ve `break-after: page`
+   ızgara ÖĞELERİNİN üzerindeydi. Chromium bunu uyguluyor — denetim de
+   Chromium'da koştuğu için C4 yeşildi. WEBKIT UYGULAMIYOR: öğretmenin
+   Safari'den aldığı 26 sayfalık çıktıda HİÇBİR sayfa sonu yoktu, metin
+   kâğıt bitiminde ortadan kesilmiş ve bir öğrencinin satırları öbürünün
+   sayfasına taşmıştı. Bu bir tasarım kusuru değil, GİZLİLİK kusuru:
+   kâğıt tek veliye gidiyor.
+       "Bir öğrencinin bilgileri diğer öğrencinin sayfasına, yani
+        A4'üne geçiyor… Yarın çıktı alırken hiçbir işe yaramaz."
+   Çözüm ürünün kendi çalışan deseni: kod fişlerinde (`.sk-fis-sayfa`)
+   kural NORMAL AKIŞTAKİ BLOK KUTUDA ve o çıktı üretimde sorunsuz
+   basılıyor. Tek fark buydu.
+   Izgaranın zaten tek sütunu vardı; blok akış görünümü değiştirmiyor.
+   BURAYA `display: grid` GERİ KONURSA KÂĞIT YİNE BOZULUR.
+   =========================================================================== */
 .sk-cizelge-izgara {
-  /* Tek sütun: çizelge geniş, yan yana iki tanesi telefonda okunmaz.
-     Kâğıtta da tek sütun — her çizelge kendi kâğıdında. */
-  grid-template-columns: 1fr;
+  display: block;
   width: 190mm;
   max-width: 100%;
   margin: 0 auto;
@@ -379,7 +395,6 @@
   .sk-cizelge-izgara {
     width: auto;
     margin: 0;
-    gap: 3mm;
   }
 
   /* HER ÇİZELGEDEN SONRA YENİ KÂĞIT — kâğıt başına bir öğrenci.
@@ -394,15 +409,24 @@
      "genel olarak beyaz" istenen sayfada gereksiz bir gri hat
      bırakıyordu. Kaldırılan kenar boşluğu doğrudan ödev satırına
      dönüyor (ölçüm denetimde). */
+  /* ESKİ ADLAR DA YAZILIYOR (`page-break-*`). WebKit sayfalama
+     özelliklerinde eski adları daha güvenilir uyguluyor ve bu çıktının
+     doğruluğu bir tarayıcı sürümüne bırakılamaz: kâğıt yanlışsa bir
+     çocuğun bilgisi başka bir veliye gidiyor. Maliyeti iki satır.
+     SİLİNMESİN — denetimin C6 kapısı varlığını ölçüyor. */
   .sk-veli-cizelge {
     border: 0;
     border-radius: 0;
     padding: 0;
     break-after: page;
+    page-break-after: always;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 
   .sk-veli-cizelge:last-child {
     break-after: auto;
+    page-break-after: auto;
   }
 
   /* Tablo satırı sayfa ortasından bölünmesin; başlık satırı her sayfada

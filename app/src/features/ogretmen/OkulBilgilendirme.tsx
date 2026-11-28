@@ -4,6 +4,7 @@ import { AsyncBoundary } from '@/components/ui/Durumlar';
 import { SchoolCrest } from '@/components/brand/SchoolCrest';
 import { useOturum } from '@/hooks/oturum-baglam';
 import { useVeri } from '@/hooks/useVeri';
+import { useYazdir } from '@/hooks/useYazdir';
 import {
   OKUL_BASLIK,
   OKUL_BOLUMLERI,
@@ -42,6 +43,7 @@ const AY = new Intl.DateTimeFormat('tr-TR', { year: 'numeric', month: 'long' });
 export function OkulBilgilendirme() {
   const { oturum } = useOturum();
   const git = useNavigate();
+  const yazdir = useYazdir();
 
   const { veri, durum, hata, yenile } = useVeri<OkulBilgilendirmeTipi>(
     'okul_bilgilendirme',
@@ -55,7 +57,7 @@ export function OkulBilgilendirme() {
           <Button tur="sade" olcu="sm" onClick={() => git('/ogretmen/ayarlar')}>
             ← Ayarlar
           </Button>
-          {veri && <Button onClick={() => window.print()}>Yazdır</Button>}
+          {veri && <Button onClick={() => yazdir()}>Yazdır</Button>}
         </div>
         <p className="mb-4 text-[14px] leading-relaxed text-muted">
           Yazdırma penceresinde <strong>“PDF olarak kaydet”</strong>i seçerseniz

@@ -8,6 +8,7 @@ import { SekizWordmark } from '@/components/brand/SekizWordmark';
 import { useToast } from '@/components/ui/toast-baglam';
 import { useOturum } from '@/hooks/oturum-baglam';
 import { useVeri } from '@/hooks/useVeri';
+import { useYazdir } from '@/hooks/useYazdir';
 import { rpc } from '@/services/supabase';
 import {
   fisMetni,
@@ -45,6 +46,7 @@ export function KodFisleri() {
   const { id = '' } = useParams();
   const { oturum } = useOturum();
   const { bildir } = useToast();
+  const yazdir = useYazdir();
   const git = useNavigate();
 
   const [onayAcik, setOnayAcik] = useState(true);
@@ -201,7 +203,7 @@ export function KodFisleri() {
                         ? 'Bu sayfada yalnız öğrenci kodları var; veli kodu yok.'
                         : 'Bu sayfada yalnız veli kodları var. Veli fişini çocuğa değil, veliye verin.'}
                     </p>
-                    <Button onClick={() => window.print()}>Yazdır</Button>
+                    <Button onClick={() => yazdir()}>Yazdır</Button>
                   </Card>
 
                   <p className="mb-3 text-[13px] text-muted">Önizleme:</p>
