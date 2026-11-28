@@ -339,6 +339,9 @@ async function kur(uclar, en = 1280, { uygulamaKipi = false } = {}) {
     // tarayıcının kendi penceresini değil.
     window.__basildi = 0;
     window.print = () => { window.__basildi++; };
+    // "Tarayıcıda aç" gerçekten yeni pencere istiyor mu — ve HANGİ adresi.
+    window.__acilan = [];
+    window.open = (u) => { window.__acilan.push(String(u)); return null; };
   }, { oturum: OTURUM, uclar, uygulamaKipi });
   const p = await s.newPage();
   p.on('pageerror', (e) => bozuk(`sayfa hatası: ${e.message}`));
@@ -1115,7 +1118,34 @@ console.log('--- K. Uygulama kipinde sessiz düğme yok ---');
 
   de(await icerir(p, 'ana ekrana eklenen uygulamada çalışmıyor'),
      'K2: neden ekranda yazılı');
-  de(await icerir(p, 'sekizkyal.com'), 'K2: çözüm olarak adres veriliyor');
+
+  /**
+   * K4 — UYARI ÖĞRETMENE İŞ BIRAKMIYOR.
+   *
+   * İlk hâlinde uyarı "sekizkyal.com adresinden girin" diyordu; öğretmen
+   * tarayıcıyı bulup adresi yazmak zorundaydı ve haklı olarak düğme
+   * istedi: *"Tarayıcıda aç düğmesini ekle."*
+   *
+   * AÇILAN ADRES BULUNULAN SAYFA OLMALI. Giriş ekranı açılsaydı
+   * öğretmen sınıfa kadar olan yolu baştan yürürdü — düğme işi
+   * azaltmak yerine taşımış olurdu.
+   */
+  const dugmeler = p.getByRole('button', { name: 'Tarayıcıda aç' });
+  /**
+   * ÜÇ DÜĞMEYE BASILDI, ÜÇ UYARI BİRİKTİ — ve hâlâ duruyorlar.
+   * Eylem taşıyan bildirim kendiliğinden KAPANMIYOR; dört saniyede
+   * kaybolan bir düğmeye yetişmek, hiç düğme olmamasından beter.
+   */
+  const once4 = await dugmeler.count();
+  de(once4 === 3, `K4: her uyarının yanında düğme var ve uyarı kaybolmadı (${once4}/3)`);
+
+  const adres = p.url();
+  await dugmeler.first().click();
+  await p.waitForTimeout(300);
+  const acilan = await p.evaluate(() => window.__acilan);
+  de(acilan.length === 1, `K4: düğme tarayıcıyı bir kez açıyor (${acilan.length})`);
+  de(acilan[0] === adres, `K4: BULUNULAN sayfa açılıyor — ${acilan[0]}`);
+  de(await dugmeler.count() === 2, 'K4: basılan uyarı kapandı, öbürleri duruyor');
 
   /**
    * K3: EKRANIN DURUMU BOŞUNA DEĞİŞMEDİ.

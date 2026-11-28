@@ -1,7 +1,12 @@
 import { useCallback } from 'react';
 
 import { useToast } from '@/components/ui/toast-baglam';
-import { YAZDIRMA_ENGELI, yazdirmaEngelliMi } from '@/lib/yazdirma-ortami';
+import {
+  TARAYICIDA_AC,
+  YAZDIRMA_ENGELI,
+  tarayicidaAc,
+  yazdirmaEngelliMi,
+} from '@/lib/yazdirma-ortami';
 
 /**
  * ÜRÜNDEKİ TEK YAZDIRMA KAPISI.
@@ -27,7 +32,11 @@ export function useYazdir(): (hazirla?: () => void) => void {
   return useCallback(
     (hazirla?: () => void) => {
       if (yazdirmaEngelliMi()) {
-        bildir(YAZDIRMA_ENGELI, 'hata');
+        // Uyarı bir İŞ bırakmıyor: düğme aynı sayfayı tarayıcıda açıyor.
+        bildir(YAZDIRMA_ENGELI, 'hata', {
+          etiket: TARAYICIDA_AC,
+          calistir: tarayicidaAc,
+        });
         return;
       }
       if (!hazirla) {

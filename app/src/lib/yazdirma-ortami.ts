@@ -29,8 +29,31 @@
 
 /** Toast metni — çözümü de söylüyor, yalnız sorunu değil. */
 export const YAZDIRMA_ENGELI =
-  'Yazdırma, ana ekrana eklenen uygulamada çalışmıyor. Tarayıcıyı açıp '
-  + 'sekizkyal.com adresinden girin, oradan yazdırabilirsiniz.';
+  'Yazdırma, ana ekrana eklenen uygulamada çalışmıyor. '
+  + 'Aynı sayfayı tarayıcıda açıp oradan yazdırabilirsiniz.';
+
+/** Uyarının yanındaki eylem düğmesi. */
+export const TARAYICIDA_AC = 'Tarayıcıda aç';
+
+/**
+ * Aynı sayfayı tarayıcıda açar.
+ *
+ * Öğretmenin isteği: *"Tarayıcıda aç düğmesini ekle."* Önceki metin ona
+ * bir İŞ bırakıyordu — tarayıcıyı bul, adresi yaz. Ana ekrana eklenmiş
+ * bir uygulamadan `window.open(..., '_blank')` sayfayı Safari'de
+ * açıyor; artık tek dokunuş.
+ *
+ * ADRES ELLE YAZILMIYOR, BULUNDUĞU SAYFA AÇILIYOR: öğretmen hangi
+ * sınıfın yazdırma ekranındaysa tarayıcıda da orada açılsın — yoksa
+ * giriş ekranından başlayıp yolu baştan yürümesi gerekirdi.
+ *
+ * `noopener`: açılan pencerenin bu sayfaya `window.opener` üzerinden
+ * erişmesi engelleniyor.
+ */
+export function tarayicidaAc(): void {
+  if (typeof window === 'undefined') return;
+  window.open(window.location.href, '_blank', 'noopener');
+}
 
 /**
  * Saf karar — test edilebilir olsun diye tarayıcıdan ayrıldı.

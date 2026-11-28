@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { uygulamaKipinde, YAZDIRMA_ENGELI, yazdirmaEngelliMi } from './yazdirma-ortami';
+import {
+  TARAYICIDA_AC,
+  uygulamaKipinde,
+  YAZDIRMA_ENGELI,
+  yazdirmaEngelliMi,
+} from './yazdirma-ortami';
 
 /**
  * Bu testlerin derdi iki yanlıştan kaçınmak:
@@ -75,8 +80,25 @@ describe('yazdirmaEngelliMi', () => {
 describe('YAZDIRMA_ENGELI', () => {
   it('yalnız sorunu değil ÇÖZÜMÜ de söyler', () => {
     // "Çalışmıyor" demek yetmez; öğretmen ne yapacağını bilmeli.
-    expect(YAZDIRMA_ENGELI).toContain('sekizkyal.com');
     expect(YAZDIRMA_ENGELI.toLocaleLowerCase('tr')).toContain('tarayıcı');
+  });
+
+  /**
+   * ADRES ARTIK METİNDE YAZMIYOR — ÇÜNKÜ DÜĞME VAR.
+   *
+   * Önce metin "sekizkyal.com adresinden girin" diyordu ve öğretmene bir
+   * iş bırakıyordu: *"Tarayıcıda aç düğmesini ekle."* Düğme eklenince
+   * adresi elle yazdırmak gereksizleşti. Bu kapı, bir sonraki turun
+   * "eksik kalmış" diye adresi geri koymasını engelliyor: elle yazılan
+   * adres, bulunulan sayfayı DEĞİL giriş ekranını açar.
+   */
+  it('elle yazılacak adres barındırmıyor: iş düğmede', () => {
+    expect(YAZDIRMA_ENGELI).not.toContain('sekizkyal.com');
+  });
+
+  it('eylem düğmesinin etiketi ne yapacağını söylüyor', () => {
+    expect(TARAYICIDA_AC.toLocaleLowerCase('tr')).toContain('tarayıcı');
+    expect(TARAYICIDA_AC.length).toBeLessThanOrEqual(24);
   });
 
   it('suçu öğretmene atmaz, bir şey yapmasını istemekle kalır', () => {

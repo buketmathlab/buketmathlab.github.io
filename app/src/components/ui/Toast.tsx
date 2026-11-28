@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
-import { ToastBaglami, type ToastTuru } from './toast-baglam';
+import { ToastBaglami, type ToastEylemi, type ToastTuru } from './toast-baglam';
 
-type Kayit = { id: number; metin: string; tur: ToastTuru };
+type Kayit = { id: number; metin: string; tur: ToastTuru; eylem?: ToastEylemi };
 
 const RENKLER: Record<ToastTuru, string> = {
   bilgi: 'bg-ink text-paper',
@@ -10,16 +10,31 @@ const RENKLER: Record<ToastTuru, string> = {
   hata: 'bg-danger text-paper',
 };
 
+/** Kendiliğinden kapanan bildirimin ömrü. */
+const OMUR_MS = 4000;
+
 export function ToastSaglayici({ children }: { children: ReactNode }) {
   const [kayitlar, setKayitlar] = useState<Kayit[]>([]);
 
-  const bildir = useCallback((metin: string, tur: ToastTuru = 'bilgi') => {
-    const id = Date.now() + Math.random();
-    setKayitlar((k) => [...k, { id, metin, tur }]);
-    window.setTimeout(() => {
-      setKayitlar((k) => k.filter((x) => x.id !== id));
-    }, 4000);
+  const kapat = useCallback((id: number) => {
+    setKayitlar((k) => k.filter((x) => x.id !== id));
   }, []);
+
+  const bildir = useCallback(
+    (metin: string, tur: ToastTuru = 'bilgi', eylem?: ToastEylemi) => {
+      const id = Date.now() + Math.random();
+      setKayitlar((k) => [...k, { id, metin, tur, ...(eylem ? { eylem } : {}) }]);
+      /**
+       * EYLEMLİ BİLDİRİM KENDİLİĞİNDEN KAPANMIYOR.
+       * Dört saniyede kaybolan bir düğmeye yetişmek, hiç düğme
+       * olmamasından beter; kapatmayı kullanan kişi seçiyor.
+       */
+      if (!eylem) {
+        window.setTimeout(() => kapat(id), OMUR_MS);
+      }
+    },
+    [kapat],
+  );
 
   const api = useMemo(() => ({ bildir }), [bildir]);
 
@@ -42,7 +57,29 @@ export function ToastSaglayici({ children }: { children: ReactNode }) {
               RENKLER[k.tur],
             )}
           >
-            {k.metin}
+            <p>{k.metin}</p>
+            {k.eylem && (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {/* Dokunma hedefi 44 px: kâğıt başında, aceleyle basılıyor. */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    k.eylem?.calistir();
+                    kapat(k.id);
+                  }}
+                  className="min-h-[44px] rounded-sk-sm bg-paper px-4 font-semibold text-ink"
+                >
+                  {k.eylem.etiket}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => kapat(k.id)}
+                  className="min-h-[44px] rounded-sk-sm border border-paper/40 px-4 font-semibold"
+                >
+                  Kapat
+                </button>
+              </div>
+            )}
           </div>
         ))}
       </div>
