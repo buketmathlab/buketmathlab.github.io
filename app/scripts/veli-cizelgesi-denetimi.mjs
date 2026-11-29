@@ -1037,6 +1037,57 @@ console.log('--- I. Antetteki künye: ad SINIFTAN geliyor ---');
     'I7: slogan ANTETE sızmadı — orası sınıfın öğretmeninin yeri');
 
   /**
+   * I7 — SLOGAN İMZADAN KOPMASIN.
+   *
+   * "Kâğıtta var" ölçümü YERİ KORUMUYORDU ve kusur tam oradan geldi:
+   * slogan altbilgi satırının ayrı bir öğesiydi, `justify-between` onu
+   * tarihle imzanın TAM ORTASINA itiyordu ve öğretmen haklı olarak
+   * beğenmedi — *"yerini beğenmedim."* İkisine de ait olmayan, havada
+   * duran bir satırdı.
+   *
+   * Ölçülen şey artık mesafe: sloganın sağ kenarı ile SEKİZ işaretinin
+   * sol kenarı arasındaki boşluk. Yapışıkken birkaç milimetre;
+   * slogan tekrar ayrı öğe yapılırsa onlarca milimetreye çıkar ve bu
+   * satır kırmızı yanar. Eşik 6 mm — `gap-2` (≈2,1 mm) rahat geçiyor,
+   * ortaya itilmiş hâl geçemiyor.
+   */
+  {
+    const b = await chromium.launch();
+    const s = await b.newContext({ viewport: { width: 718, height: 1000 } });
+    await s.addInitScript(({ oturum, uclar }) => {
+      localStorage.setItem('sekiz_oturum', JSON.stringify(oturum));
+      const asil = window.fetch;
+      window.fetch = async (u, o) => {
+        const url = String(typeof u === 'string' ? u : u.url);
+        const m = url.match(/\/rpc\/([a-z_]+)/);
+        if (!m) return asil(u, o);
+        return new Response(JSON.stringify(m[1] in uclar ? uclar[m[1]] : {}), {
+          status: 200, headers: { 'Content-Type': 'application/json' },
+        });
+      };
+      window.print = () => {};
+    }, {
+      oturum: OTURUM,
+      uclar: { ben_kimim: SAHIP, sinif_ogrenci_ozeti: OZET, sinif_not_cizelgesi: cizelge() },
+    });
+    const p = await s.newPage();
+    await p.goto(`${KOK}#/ogretmen/ogrenciler/yazdir/c1`, { waitUntil: 'networkidle' });
+    await p.waitForTimeout(600);
+    const aralikMm = await p.evaluate(() => {
+      const slogan = document.querySelector('.sk-cizelge-slogan');
+      const yarim = slogan?.closest('.sk-veli-cizelge');
+      const isaret = yarim?.querySelector('svg');
+      if (!slogan || !isaret) return -1;
+      const a = slogan.getBoundingClientRect();
+      const i = isaret.getBoundingClientRect();
+      return +((i.left - a.right) / (96 / 25.4)).toFixed(1);
+    });
+    await b.close();
+    de(aralikMm >= 0 && aralikMm < 6,
+      `I7: slogan imzaya yapışık — araya ${aralikMm} mm (6 mm altı)`);
+  }
+
+  /**
    * I5 — EKSİK KAYIT BASMADAN ÖNCE SÖYLENİYOR.
    *
    * 0092'den sonra sahibin ders işareti taşımada temizleniyor, yani

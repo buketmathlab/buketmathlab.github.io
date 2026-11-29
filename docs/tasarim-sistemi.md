@@ -44,12 +44,26 @@ kural yalnız belgede kalırsa bir tur sonra sessizce aşılabilir.
 *adlandırıyor*. İşaret gösteriyor, metin açıklamıyor. Slogan metin
 olduğu için hiçbir yere yeni dönüş eklemiyor.
 
-**Kâğıtta slogan imzanın YANINDA, altında değil.** Önce alt satır
-olarak konuldu ve ölçüm çizelgenin payını 3,8 mm'den 0,4 mm'ye
-düşürdü; ödev satırı kaybolmamıştı ama o pay bir şey ifade etmiyor —
-punto yuvarlamasındaki en ufak fark çizelgeyi ikiye böler. İmzanın
-yanında kâğıda bir milimetre bile eklemiyor ve pay geri alındı
-(`veli-cizelgesi-denetimi.mjs` C1 her koşuda ölçüyor).
+**Kâğıtta slogan imzayla TEK ÖĞE.** İki kez düzeltildi:
+
+1. Önce imzanın **altına** alt satır olarak konuldu; ölçüm çizelgenin
+   payını 3,8 mm'den 0,4 mm'ye düşürdü. Ödev satırı kaybolmamıştı ama
+   o pay bir şey ifade etmiyor — punto yuvarlamasındaki en ufak fark
+   çizelgeyi ikiye böler.
+2. Sonra altbilgi satırının **ayrı bir öğesi** oldu ve öğretmen haklı
+   olarak beğenmedi. Sebep yapısal: `justify-between` ÜÇ öğeli bir
+   satırda ortadakini iki ucun tam ortasına iter; ikisine de ait
+   olmayan, havada duran bir satır çıkar.
+
+Şimdi slogan ve imza tek bir öğe: birlikte sağ kenara gidiyorlar,
+slogan işaretin hemen solunda. Satırın boyunu hâlâ işaret belirlediği
+için kâğıda bir milimetre bile eklenmiyor.
+
+**Yeri ölçümle korunuyor:** "slogan kâğıtta var" demek yeri
+korumuyordu — kusur tam oradan geldi. `veli-cizelgesi-denetimi.mjs`
+I7 artık slogan ile işaret arasındaki **mesafeyi** ölçüyor (yapışıkken
+2,1 mm; ayrı öğe yapılınca 37,3 mm, kapı kırmızı yanıyor — prova
+edildi). Pay da her koşuda C1 ile ölçülüyor.
 
 ### Yazım kuralı — bu bölümde bağlayıcı
 

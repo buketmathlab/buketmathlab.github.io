@@ -801,17 +801,31 @@ function VeliCizelgeleri({
                   oturuyor ve kâğıt bir satır uzamıyor. */}
               <div className="flex items-center justify-between gap-3">
                 <p className="min-w-0">{cizelgeAltNotu(sinifAdi, an)}</p>
-                {/* SLOGAN İMZANIN YANINDA, ALTINDA DEĞİL — ÖLÇÜMÜN KARARI.
-                    Önce imzanın altına üçüncü satır olarak konmuştu;
-                    ölçüm kâğıdın payını 3,8 mm'den 0,4 mm'ye düşürdü.
-                    Ödev satırı kaybolmamıştı ama 0,4 mm hiçbir şey
-                    demek: punto yuvarlamasındaki en ufak fark çizelgeyi
-                    ikiye böler — bu turda düzeltilen kusurun ta kendisi.
-                    Bu satır imzanın SOLUNDA, en uzun öğe olan işaretin
-                    hizasında duruyor; kâğıda bir milimetre bile
-                    eklemiyor. Pay ölçümle geri alındı. */}
-                <p className="shrink-0 tracking-[0.06em]">{SLOGAN}</p>
-                <SekizWordmark bicim="sahip" boyut="sm" className="shrink-0" />
+                {/* SLOGAN VE İMZA TEK ÖĞE — İKİ KEZ DÜZELTİLDİ.
+                    1) Önce imzanın ALTINA üçüncü satır olarak kondu;
+                       ölçüm kâğıdın payını 3,8 mm'den 0,4 mm'ye
+                       düşürdü. Ödev satırı kaybolmamıştı ama 0,4 mm
+                       hiçbir şey demek: punto yuvarlamasındaki en ufak
+                       fark çizelgeyi ikiye böler — aynı turda
+                       düzeltilen kusurun ta kendisi.
+                    2) Sonra satırın AYRI bir öğesi oldu ve öğretmen
+                       haklı olarak beğenmedi: "yerini beğenmedim."
+                       Sebep yapısal — `justify-between` ÜÇ öğeli bir
+                       satırda ortadakini iki ucun tam ortasına iter;
+                       ikisine de ait olmayan, havada duran bir satır
+                       çıkar.
+                    Çözüm: slogan ve imza TEK öğe. Üç öğe ikiye indi,
+                    ikisi birlikte sağ kenara gidiyor, slogan işaretin
+                    hemen solunda duruyor. Satırın boyunu hâlâ en uzun
+                    öğe olan işaret belirliyor, yani kâğıda bir
+                    milimetre bile eklenmiyor.
+                    SLOGANI TEKRAR AYRI ÖĞE YAPMAYIN: denetimin I7
+                    kapısı slogan ile işaret arasındaki mesafeyi
+                    ölçüyor ve koparsa kırmızı yanar. */}
+                <div className="flex shrink-0 items-center gap-2">
+                  <p className="sk-cizelge-slogan tracking-[0.06em]">{SLOGAN}</p>
+                  <SekizWordmark bicim="sahip" boyut="sm" />
+                </div>
               </div>
               <p>{CIZELGE_NOTU}</p>
             </div>
