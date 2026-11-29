@@ -6,6 +6,7 @@ import { GeometricDivider } from '@/components/brand/GeometricDivider';
 import { EwaluFigure } from '@/components/brand/EwaluFigure';
 import { EwaluVideo } from '@/components/brand/EwaluVideo';
 import { sekizgenYolu } from '@/lib/geometri';
+import { SLOGAN } from '@/lib/marka-metni';
 
 /**
  * SEKİZ tanıtım sayfası — /yeni/tanitim/
@@ -1052,7 +1053,15 @@ function Kapanis() {
             <Sekiz8Mark boyut={64} gorununceDonsun gecikme={250} etiket={null} />
           </div>
 
-          <p className="mt-9 font-display text-[30px] font-semibold leading-[1.2] md:text-[38px]">
+          {/* SLOGAN İŞARETİN ALTINDA, KAPANIŞ CÜMLESİNİN ÜSTÜNDE.
+              İkisi yarışmıyor, iş bölümü var: slogan markanın adının
+              yanında durur (küçük punto, kimlik), "Öğrenmenin sonu yok."
+              sayfanın VARDIĞI YERDİR (büyük punto, kapanış). Marka
+              cümlesi üç yerdeyken bire indirilmişti; onu ikinci bir
+              büyük cümleyle paylaştırmak o kararı geri almak olurdu. */}
+          <p className="mt-5 text-[14px] tracking-[0.1em] text-paper/70">{SLOGAN}</p>
+
+          <p className="mt-4 font-display text-[30px] font-semibold leading-[1.2] md:text-[38px]">
             Öğrenmenin sonu yok.
           </p>
 

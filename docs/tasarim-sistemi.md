@@ -18,6 +18,39 @@ işaret.
 
 Marka cümlesi: **"Öğrenmenin sonu yok."**
 
+Slogan: **"SEKİZ'den sonsuza"**
+
+### Slogan ile marka cümlesi arasındaki iş bölümü
+
+İkisi yarışmıyor, farklı işleri var:
+
+- **Slogan** markanın adının YANINDA durur — küçük punto, kimliğin
+  parçası. Dört yerde: giriş ekranı, yan menü, veli çizelgesi kâğıdı,
+  tanıtım kapanışı. Tek kaynağı `app/src/lib/marka-metni.ts`.
+- **"Öğrenmenin sonu yok."** sayfanın VARDIĞI YERDİR — büyük punto,
+  yalnız tanıtım kapanışında. Üç yerdeyken bire indirildi; her yere
+  konan cümle ağırlığını kaybediyor. Onu ikinci bir büyük cümleyle
+  paylaştırmak o kararı geri almak olurdu.
+
+**Slogan yukarıdaki yazım kuralına takılmıyor ve sebebi şu:** şekil
+iddiası taşımıyor. "Yan yatınca", "sonsuzluk işaretidir" gibi ifadeler
+okuyucuya geometri anlatıyor; "SEKİZ'den sonsuza" ise **yön** söylüyor —
+bu bölümün kendi açılış cümlesiyle aynı çizgide: *sonsuzluk bir sayı
+değil, bir yöndür.* Sınır `marka-metni.test.ts` ile kodda da tutuluyor:
+kural yalnız belgede kalırsa bir tur sonra sessizce aşılabilir.
+
+**Giriş ekranındaki yerleşim bilinçli:** işaret orada açılışta 8'den
+∞'a dönüyor (Kural 12'nin dört yerinden biri) ve slogan o hareketi
+*adlandırıyor*. İşaret gösteriyor, metin açıklamıyor. Slogan metin
+olduğu için hiçbir yere yeni dönüş eklemiyor.
+
+**Kâğıtta slogan imzanın YANINDA, altında değil.** Önce alt satır
+olarak konuldu ve ölçüm çizelgenin payını 3,8 mm'den 0,4 mm'ye
+düşürdü; ödev satırı kaybolmamıştı ama o pay bir şey ifade etmiyor —
+punto yuvarlamasındaki en ufak fark çizelgeyi ikiye böler. İmzanın
+yanında kâğıda bir milimetre bile eklemiyor ve pay geri alındı
+(`veli-cizelgesi-denetimi.mjs` C1 her koşuda ölçüyor).
+
 ### Yazım kuralı — bu bölümde bağlayıcı
 
 İsmin matematiksel çağrışımı **bir şekil bilgisi olarak anlatılmaz.**

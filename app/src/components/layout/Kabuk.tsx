@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { SekizWordmark } from '@/components/brand/SekizWordmark';
+import { SLOGAN } from '@/lib/marka-metni';
 import { Button } from '@/components/ui/Button';
 import { SekmeCubugu, type SekmeTanim } from '@/components/layout/SekmeCubugu';
 import { SEKME_IKON } from '@/components/layout/sekme-ikonlari';
@@ -76,6 +77,10 @@ export function Kabuk() {
       <aside className="hidden w-60 shrink-0 border-r border-line bg-surface p-4 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:overflow-y-auto">
         <div className="mb-8">
           <SekizWordmark boyut="sm" />
+          {/* Slogan markanın adının yanında duruyor — kimliğin parçası.
+              YALNIZ KENAR ÇUBUĞUNDA: aşağıdaki mobil başlık dar ve orada
+              marka zaten `sade` biçiminde (ad bile yok). */}
+          <p className="mt-1 text-[11px] tracking-[0.06em] text-muted">{SLOGAN}</p>
         </div>
         <SekmeCubugu sekmeler={sekmeler} bicim="yan" />
         {/* Ayarlar SEKME DEĞİL, ayrı bağlantı. Menü zaten altı sekme;

@@ -7,6 +7,7 @@ import { SchoolCrest } from '@/components/brand/SchoolCrest';
 import { EwaluFigure } from '@/components/brand/EwaluFigure';
 import { GeometricDivider } from '@/components/brand/GeometricDivider';
 import { SekizWordmark } from '@/components/brand/SekizWordmark';
+import { SLOGAN } from '@/lib/marka-metni';
 import { useBenKimim } from '@/hooks/useBenKimim';
 import { useOturum } from '@/hooks/oturum-baglam';
 import { useVeri } from '@/hooks/useVeri';
@@ -800,6 +801,16 @@ function VeliCizelgeleri({
                   oturuyor ve kâğıt bir satır uzamıyor. */}
               <div className="flex items-center justify-between gap-3">
                 <p className="min-w-0">{cizelgeAltNotu(sinifAdi, an)}</p>
+                {/* SLOGAN İMZANIN YANINDA, ALTINDA DEĞİL — ÖLÇÜMÜN KARARI.
+                    Önce imzanın altına üçüncü satır olarak konmuştu;
+                    ölçüm kâğıdın payını 3,8 mm'den 0,4 mm'ye düşürdü.
+                    Ödev satırı kaybolmamıştı ama 0,4 mm hiçbir şey
+                    demek: punto yuvarlamasındaki en ufak fark çizelgeyi
+                    ikiye böler — bu turda düzeltilen kusurun ta kendisi.
+                    Bu satır imzanın SOLUNDA, en uzun öğe olan işaretin
+                    hizasında duruyor; kâğıda bir milimetre bile
+                    eklemiyor. Pay ölçümle geri alındı. */}
+                <p className="shrink-0 tracking-[0.06em]">{SLOGAN}</p>
                 <SekizWordmark bicim="sahip" boyut="sm" className="shrink-0" />
               </div>
               <p>{CIZELGE_NOTU}</p>

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { SekizWordmark } from '@/components/brand/SekizWordmark';
+import { SLOGAN } from '@/lib/marka-metni';
 import { SchoolCrest } from '@/components/brand/SchoolCrest';
 import { EwaluFigure } from '@/components/brand/EwaluFigure';
 import { EwaluVideo } from '@/components/brand/EwaluVideo';
@@ -93,6 +94,16 @@ export function GirisEkrani({ onGiris, onKurulum }: Props) {
       <h1 className="flex justify-center">
         <SekizWordmark boyut="lg" acilistaDonsun />
       </h1>
+
+      {/* SLOGAN İŞARETİN ALTINDA — YERLEŞİM BİLİNÇLİ.
+          İşaret burada açılışta 8'den ∞'a dönüyor (`acilistaDonsun`,
+          Kural 12'nin dört yerinden biri). Slogan o hareketi
+          ADLANDIRIYOR: işaret gösteriyor, metin açıklamıyor — şekil
+          anlatan bir cümle yazmanın yasak olmasının sebebi de bu.
+          Yeni bir dönüş EKLENMİYOR; eklenen yalnız metin. */}
+      <p className="mt-2 text-center text-[13px] tracking-[0.08em] text-muted">
+        {SLOGAN}
+      </p>
 
       {/* 6 — Giriş formu */}
       <Card className="mt-7">

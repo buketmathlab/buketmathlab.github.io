@@ -922,6 +922,26 @@ console.log('\n5. Metindeki iddialar');
   const markaAdet = (metin.match(/Öğrenmenin sonu yok\./g) || []).length;
   bak('marka cümlesi tam bir yerde (kapanış)', markaAdet === 1, `${markaAdet} kez`);
 
+  /* SLOGAN — öğretmenin isteği: "Sekiz'den sonsuza sloganı bir yerde
+   * yazsın." Dört yerin biri bu sayfa.
+   *
+   * İKİSİ YARIŞMIYOR, İŞ BÖLÜMÜ VAR. Slogan markanın adının yanında
+   * durur (küçük punto, kimlik); "Öğrenmenin sonu yok." sayfanın
+   * VARDIĞI YERDİR (büyük punto, kapanış). Marka cümlesi üç yerdeyken
+   * bire indirilmişti; onu ikinci bir büyük cümleyle paylaştırmak o
+   * kararı geri almak olurdu. Üstteki sayım o kararı zaten koruyor;
+   * bu satır sloganın da sayfada durduğunu ölçüyor.
+   *
+   * ŞEKİL İDDİASI YASAĞI DEĞİŞMEDİ: aşağıdaki `yan yat` /
+   * `sonsuzluk işareti` ölçümleri aynen yerinde ve slogan onlara
+   * takılmıyor — şekil değil YÖN söylüyor.
+   *
+   * AD ÇAKIŞMASI: bu dosyada `sloganAdet` zaten var ve BAŞKA bir
+   * cümleyi sayıyor ("SEKİZ'in kesintisiz akışı…"). Öğretmenin bu
+   * turda istediği marka sloganı ondan ayrı; adı da ayrı tutuluyor. */
+  const markaSloganiAdet = (metin.match(/SEKİZ'den sonsuza/g) || []).length;
+  bak('marka sloganı sayfada', markaSloganiAdet >= 1, `${markaSloganiAdet} kez`);
+
   /* FELSEFE VURGU CÜMLESİ — ÖLÇÜM TAŞINDI.
    *
    * Bir önceki tur "Sonsuzluk bir varış değil, bir yöndür…" cümlesini

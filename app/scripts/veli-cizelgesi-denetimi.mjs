@@ -1019,6 +1019,24 @@ console.log('--- I. Antetteki künye: ad SINIFTAN geliyor ---');
     'I6: öğretmen kaydı olmasa bile imza duruyor');
 
   /**
+   * I7 — MARKA SLOGANI KÂĞITTA (öğretmenin isteği).
+   *
+   * *"Sekiz'den sonsuza sloganı bir yerde yazsın"* — dört yerin biri bu
+   * kâğıt. Künyede DEĞİL, alt imzanın yanında: antet o sınıfın ders
+   * öğretmenini taşıyor, slogan ise markanın kendisi (I4 künyeye sabit
+   * ad kaçmasını zaten yasaklıyor).
+   *
+   * YÜKSEKLİĞE MAL OLMAMASI BU ÖLÇÜMÜN YARISI. Slogan önce imzanın
+   * ALTINA konmuştu ve C1'deki pay 3,8 mm'den 0,4 mm'ye düşmüştü;
+   * ödev satırı kaybolmamıştı ama o pay bir şey ifade etmiyor. Şimdi
+   * imzanın yanında ve pay geri alındı — C1 bunu her koşuda ölçüyor,
+   * yani slogan bir gün tekrar alt satıra inerse orası kırmızı yanar.
+   */
+  de(tek.tumu.includes(kucuk("SEKİZ'den sonsuza")), 'I7: marka sloganı kâğıtta');
+  de(!tek.antet.includes(kucuk("SEKİZ'den sonsuza")),
+    'I7: slogan ANTETE sızmadı — orası sınıfın öğretmeninin yeri');
+
+  /**
    * I5 — EKSİK KAYIT BASMADAN ÖNCE SÖYLENİYOR.
    *
    * 0092'den sonra sahibin ders işareti taşımada temizleniyor, yani

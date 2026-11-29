@@ -631,6 +631,18 @@ console.log('\n7 — YAN MENÜ: ÖĞRETMENLER / AYARLAR / ÇIKIŞ EKRANIN ALTIND
       }),
     };
   });
+  /* MARKA SLOGANI YAN MENÜDE — öğretmenin isteği: "Sekiz'den sonsuza
+   * sloganı bir yerde yazsın." Dört yerin biri burası; menü her
+   * ekranda duruyor, yani slogan markanın adının yanında kalıcı.
+   *
+   * ÖLÇÜM BU BÖLÜMDE, ÇÜNKÜ KENAR ÇUBUĞU GENİŞ EKRANDA ÇİZİLİYOR
+   * (`lg:flex`). İlk yazımında 360 px'de koşan öğretmen bölümüne
+   * konmuştu ve kırmızı yandı — ÜRÜN DOĞRUYDU, ÖLÇÜM YANLIŞ YERDEYDİ.
+   * Mobil başlıkta slogan YOK ve bu bilinçli: orası dar, marka orada
+   * `sade` biçimde ve adı bile yazmıyor. */
+  const menuMetni = await s.evaluate(() => document.querySelector('aside')?.innerText ?? '');
+  olc('marka sloganı yan menüde', menuMetni.includes("SEKİZ'den sonsuza"));
+
   const bas = await olcum();
   await s.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await s.waitForTimeout(200);
