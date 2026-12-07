@@ -1,1 +1,5 @@
 node_modules
+
+# Instagram tanıtım görselleri — öğretmenin kararı: depoya işlenmiyor.
+# Yeniden üretmek için: node app/scripts/instagram-ekranlar.mjs
+instagram-ekranlar/
