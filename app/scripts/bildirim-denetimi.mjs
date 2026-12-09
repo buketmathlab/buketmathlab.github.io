@@ -1,0 +1,280 @@
+/**
+ * BİLDİRİM KARTI DENETİMİ — öğrenci panosu (Chromium, taklit ortam)
+ *
+ *  B1. İzin DOKUNUŞ OLMADAN hiç istenmiyor (sayfa açılışında çağrı sayısı 0).
+ *  B2. iOS Safari sekmesinde kurulum adımları var, "aç" düğmesi YOK.
+ *  B3. Açılabilir hâlde düğme var; basınca izin isteniyor ve
+ *      `push_abone_ol`a gidiyor.
+ *  B4. İzin reddedilmişse düğme YOK, açıklama VAR (ölü düğme olmasın).
+ *  B5. Açık hâlde "kapat" var; basınca `push_aboneligi_birak`a gidiyor.
+ *  B6. Derin bağlantı `#` taşıyor — taşımasaydı 404 olurdu (ölçülüyor).
+ *  B7. KVKK metninde bildirim maddesi var.
+ *  B8. Kart panonun ALTINDA: ödev akışını yerinden oynatmıyor.
+ *
+ * BU DENETİMİN ÖLÇEMEDİĞİ: bildirimin telefona DÜŞTÜĞÜ. Konteynerde
+ * gerçek push servisi ve cihaz yok. Ölçülen, kartın KARARLARI.
+ *
+ * ÇALIŞTIRMA: depo kökünden `http-server -p 8788 -c-1` açıkken,
+ *   node app/scripts/bildirim-denetimi.mjs
+ */
+import { readFile } from 'node:fs/promises';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+let hata = 0;
+const tamam = (m) => console.log(`  ✓ ${m}`);
+const bozuk = (m) => {
+  hata++;
+  console.log(`  ✗ ${m}`);
+};
+
+const { chromium } = await import('/opt/node22/lib/node_modules/playwright/index.mjs');
+const kok = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const SUNUCU = 'http://127.0.0.1:8788';
+const KOK = `${SUNUCU}/yeni/#`;
+
+const gun = (d) => {
+  const t = new Date();
+  t.setDate(t.getDate() + d);
+  return t.toISOString().slice(0, 10);
+};
+const ODEV = {
+  id: 'a1', baslik: 'Üslü Sayılar', aciklama: null, tur: 'test', son_tarih: gun(2),
+  soru_sayisi: 20, gec_teslim: true, sik_sayisi: 5, sinif_arsiv: false, odev_yolu: null,
+  gonderim: null, konu_analizi: [], cevap_anahtari: null, anahtar_yolu: null,
+};
+
+/**
+ * Tarayıcıyı taklit ortamla açar.
+ *
+ * `pushVar:false` → `PushManager` kaldırılıyor (iOS Safari sekmesi).
+ * `abone:true`    → `getSubscription` bir abonelik döndürüyor.
+ * `izin`          → `Notification.permission`ın okuyacağı değer.
+ *
+ * `__izinCagrisi` sayacı B1'in ölçüsü: sayfa kendiliğinden izin istedi mi.
+ */
+async function ac({ standalone, pushVar = true, izin = 'default', abone = false, en = 390 } = {}) {
+  const b = await chromium.launch();
+  const p = await b.newPage({ viewport: { width: en, height: 900 } });
+  p.on('pageerror', (e) => bozuk(`sayfa hatası: ${e.message}`));
+
+  const rpcler = [];
+  await p.route('**/rest/v1/rpc/*', (r) => {
+    const uc = r.request().url().split('/').pop().split('?')[0];
+    rpcler.push(uc);
+    const govde = {
+      ogrenci_odevleri: {
+        ogrenci: { id: 'o1', ad: 'Ada Yıldırım', sinif: '9A', tur: 'okul' },
+        odevler: [ODEV], dersler: [], okunmamis_mesaj: 0,
+      },
+      ogrenci_duyurulari: [],
+      push_abone_ol: { abone: true },
+      push_aboneligi_birak: { birakildi: true },
+    }[uc] ?? {};
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(govde) });
+  });
+
+  await p.addInitScript(
+    ({ standalone, pushVar, izin, abone }) => {
+      window.__izinCagrisi = 0;
+
+      if (standalone !== undefined) {
+        Object.defineProperty(Navigator.prototype, 'standalone', {
+          get: () => standalone,
+          configurable: true,
+        });
+      }
+
+      if (!pushVar) {
+        delete window.PushManager;
+      }
+
+      const sahteAbonelik = {
+        endpoint: 'https://ornek.push/abc',
+        toJSON: () => ({ keys: { p256dh: 'P', auth: 'A' } }),
+        unsubscribe: () => Promise.resolve(true),
+      };
+      const sahteKayit = {
+        scope: '/yeni/',
+        pushManager: {
+          getSubscription: () => Promise.resolve(abone ? sahteAbonelik : null),
+          subscribe: () => Promise.resolve(sahteAbonelik),
+        },
+      };
+      Object.defineProperty(Navigator.prototype, 'serviceWorker', {
+        get: () => ({
+          getRegistration: () => Promise.resolve(sahteKayit),
+          register: () => Promise.resolve(sahteKayit),
+          ready: Promise.resolve(sahteKayit),
+          addEventListener: () => {},
+        }),
+        configurable: true,
+      });
+
+      // `Notification` sınıfı yerine sayaçlı bir taklit.
+      window.Notification = {
+        get permission() {
+          return izin;
+        },
+        requestPermission: () => {
+          window.__izinCagrisi += 1;
+          return Promise.resolve(izin === 'default' ? 'granted' : izin);
+        },
+      };
+    },
+    { standalone, pushVar, izin, abone },
+  );
+
+  await p.addInitScript(() =>
+    localStorage.setItem(
+      'sekiz_oturum',
+      JSON.stringify({
+        rol: 'ogrenci',
+        token: 't'.repeat(64),
+        ogrenci: { id: 'o1', ad: 'Ada Yıldırım', tur: 'okul', sinif: '9A' },
+      }),
+    ),
+  );
+
+  await p.goto(`${KOK}/ogrenci`, { waitUntil: 'networkidle' });
+  await p.waitForTimeout(600);
+  return { b, p, rpcler };
+}
+
+const kart = (p) => p.locator('div').filter({ has: p.getByRole('heading', { name: 'Bildirimler', level: 2 }) }).last();
+
+// ---------------------------------------------------------------------------
+console.log('\nB1 — İZİN DOKUNUŞ OLMADAN İSTENMİYOR');
+{
+  const { b, p } = await ac({ standalone: undefined });
+  const sayi = await p.evaluate(() => window.__izinCagrisi);
+  (sayi === 0 ? tamam : bozuk)(`sayfa açılışında izin çağrısı: ${sayi} (0 olmalı)`);
+  await b.close();
+}
+
+// ---------------------------------------------------------------------------
+console.log('\nB2 — iOS SAFARİ SEKMESİ: ÖNCE ANA EKRANA EKLE');
+{
+  const { b, p } = await ac({ standalone: false, pushVar: false });
+  const k = kart(p);
+  ((await k.count()) > 0 ? tamam : bozuk)('kart görünüyor');
+  const m = (await k.count()) ? await k.innerText() : '';
+  (/ana ekrana eklenmiş uygulamada çalışır/.test(m) ? tamam : bozuk)('kurulum gerekçesi yazılı');
+  (/Ana Ekrana Ekle/.test(m) ? tamam : bozuk)('kurulum adımları görünüyor');
+  ((await p.getByRole('button', { name: 'Bildirimleri aç' }).count()) === 0 ? tamam : bozuk)(
+    'çalışmayacak "aç" düğmesi GÖSTERİLMİYOR',
+  );
+  await b.close();
+}
+
+// ---------------------------------------------------------------------------
+console.log('\nB3 — AÇMA AKIŞI');
+{
+  const { b, p, rpcler } = await ac({ standalone: undefined, izin: 'default' });
+  const dugme = p.getByRole('button', { name: 'Bildirimleri aç' });
+  ((await dugme.count()) === 1 ? tamam : bozuk)('"Bildirimleri aç" düğmesi var');
+
+  const m = await kart(p).innerText();
+  // Neye izin verildiği SAYILIYOR; belirsiz söz izin koparmak olurdu.
+  for (const [r, ad] of [
+    [/Yeni ödev verildiğinde/, 'yeni ödev'],
+    [/son tarih yaklaştığında/, 'son tarih'],
+    [/puanın verildiğinde/, 'puan'],
+    [/mesaj ya da duyuru/, 'mesaj ve duyuru'],
+  ]) (r.test(m) ? tamam : bozuk)(`ne geleceği yazılı: ${ad}`);
+
+  await dugme.click();
+  await p.waitForTimeout(700);
+  const sayi = await p.evaluate(() => window.__izinCagrisi);
+  (sayi === 1 ? tamam : bozuk)(`dokunuşla izin istendi (çağrı: ${sayi})`);
+  (rpcler.includes('push_abone_ol') ? tamam : bozuk)('push_abone_ol çağrıldı');
+  ((await p.getByRole('button', { name: 'Bildirimleri kapat' }).count()) === 1 ? tamam : bozuk)(
+    'açıldıktan sonra kapatma düğmesi geliyor',
+  );
+  await b.close();
+}
+
+// ---------------------------------------------------------------------------
+console.log('\nB4 — REDDEDİLMİŞ İZİN: ÖLÜ DÜĞME YOK');
+{
+  const { b, p } = await ac({ standalone: undefined, izin: 'denied' });
+  const m = await kart(p).innerText();
+  (/daha önce reddedilmiş/.test(m) ? tamam : bozuk)('durum açıkça yazılı');
+  (/ayarlarından/.test(m) ? tamam : bozuk)('ne yapılacağı söyleniyor');
+  ((await p.getByRole('button', { name: 'Bildirimleri aç' }).count()) === 0 ? tamam : bozuk)(
+    'basılınca hiçbir şey olmayacak düğme yok',
+  );
+  await b.close();
+}
+
+// ---------------------------------------------------------------------------
+console.log('\nB5 — KAPATMA AKIŞI');
+{
+  const { b, p, rpcler } = await ac({ standalone: undefined, izin: 'granted', abone: true });
+  const m = await kart(p).innerText();
+  (/Bu cihazda bildirimler açık/.test(m) ? tamam : bozuk)('açık olduğu yazılı');
+  const dugme = p.getByRole('button', { name: 'Bildirimleri kapat' });
+  ((await dugme.count()) === 1 ? tamam : bozuk)('kapatma düğmesi var');
+  await dugme.click();
+  await p.waitForTimeout(700);
+  (rpcler.includes('push_aboneligi_birak') ? tamam : bozuk)('push_aboneligi_birak çağrıldı');
+  ((await p.getByRole('button', { name: 'Bildirimleri aç' }).count()) === 1 ? tamam : bozuk)(
+    'kapandıktan sonra tekrar açılabiliyor',
+  );
+  await b.close();
+}
+
+// ---------------------------------------------------------------------------
+console.log('\nB6 — DERİN BAĞLANTI `#` TAŞIYOR (404 provası)');
+{
+  const sw = await readFile(join(kok, 'yeni', 'sw.js'), 'utf8');
+  (/new URL\('#'\s*\+\s*yol/.test(sw) ? tamam : bozuk)("sw.js adresi '#' ile kuruyor");
+
+  // GERÇEK ÖLÇÜM: '#'siz adres sunucuda yok, '#'li adres uygulamaya düşüyor.
+  const hashsiz = await fetch(`${SUNUCU}/yeni/ogrenci/odev/5`).then((r) => r.status);
+  (hashsiz === 404 ? tamam : bozuk)(`'#'siz derin adres ${hashsiz} veriyor (404 bekleniyor)`);
+  const hashli = await fetch(`${SUNUCU}/yeni/`).then((r) => r.status);
+  (hashli === 200 ? tamam : bozuk)(`'#'li adresin sunucuya giden kısmı ${hashli}`);
+}
+
+// ---------------------------------------------------------------------------
+console.log('\nB7 — KVKK METNİNDE BİLDİRİM MADDESİ');
+{
+  const b = await chromium.launch();
+  const p = await b.newPage();
+  await p.goto(`${SUNUCU}/yeni/aydinlatma/`, { waitUntil: 'networkidle' });
+  const m = await p.innerText('body');
+  (/cihazın bildirim adresi/.test(m) ? tamam : bozuk)('hangi veri işleniyor yazılı');
+  (/öğrencinin kendi açmasıyla başlar/.test(m) ? tamam : bozuk)('onamın öğrenciye ait olduğu yazılı');
+  (/reklam amacıyla kullanılmaz/.test(m) ? tamam : bozuk)('reklam dışlanmış');
+  await b.close();
+}
+
+// ---------------------------------------------------------------------------
+console.log('\nB8 — KART PANONUN ALTINDA');
+{
+  const { b, p } = await ac({ standalone: undefined });
+  const sira = await p.evaluate(() => {
+    const baslik = [...document.querySelectorAll('h2')].find(
+      (h) => h.textContent?.trim() === 'Bildirimler',
+    );
+    const metin = (t) => [...document.querySelectorAll('p')].find((e) => e.textContent?.trim() === t);
+    const once = (a, b2) =>
+      !!a && !!b2 && !!(a.compareDocumentPosition(b2) & Node.DOCUMENT_POSITION_FOLLOWING);
+    return {
+      yaklasanOnce: once(metin('Yaklaşan ödev'), baslik),
+      var: !!baslik,
+    };
+  });
+  (sira.var ? tamam : bozuk)('kart panoda');
+  (sira.yaklasanOnce ? tamam : bozuk)('"Yaklaşan ödev" karttan ÖNCE — ödev akışı yerinde');
+
+  const tasma = await p.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  (tasma <= 0 ? tamam : bozuk)(`390px: yatay taşma ${tasma} px`);
+  await b.close();
+}
+
+console.log(hata === 0 ? '\n→ BİLDİRİM DENETİMİ GEÇTİ' : `\n→ ${hata} KUSUR`);
+process.exit(hata === 0 ? 0 : 1);

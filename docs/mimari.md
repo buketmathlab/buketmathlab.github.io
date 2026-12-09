@@ -8342,3 +8342,120 @@ Tespit **yalnız `navigator.standalone`** ile yapılıyor.
 Chrome/Edge'de kurulmuş bir PWA'da da `true` döner — orada yazdırma
 ÇALIŞIYOR. **Çalışan bir şey için "çalışmıyor" demek, hiç uyarmamaktan
 kötü.** Karar birim testiyle kilitli.
+
+---
+
+## 0094 — Duyuru da bildirim üretiyor, öğrenci tarafı kuruldu
+
+Öğretmenin isteği, 0093 panelde çalıştırıldıktan hemen sonra geldi:
+
+> *"Ben duyurular kısmına bir genel mesaj yazdığımda da bildirim gitsin."*
+
+### Tetikleyicinin yeri, kuralın kendisinden önemliydi
+
+`duyuru_yayinla` (0065) önce duyuruyu yazıyor, gideceği şubeleri **sonra**
+ekliyor:
+
+```sql
+insert into public.duyurular (...) returning id into v_id;
+insert into public.duyuru_siniflari (duyuru_id, sinif_id)
+select v_id, x from unnest(v_siniflar) x;
+```
+
+`duyurular` üzerine konan bir tetikleyici duyuruyu **henüz kimseye
+gitmemişken** görürdü: izleyicisi olmayan bir duyuru. Kime gideceğini
+sorsa boş küme bulur ve **sessizce** hiç bildirim üretmezdi — hata
+vermeden, çalışıyor görünerek.
+
+Tetikleyici bu yüzden `duyuru_siniflari` üzerinde. Bu, bir tur önceki
+sayfa sonu kusurunun dersinin aynısı:
+
+> Taşıyıcı, bilginin tam olduğu yerde olmalı.
+
+Karar `10i` ile ölçülüyor: tetikleyicinin hangi tabloda olduğu `pg_class`
+üzerinden okunuyor. Yanlış tabloya taşınırsa yalnız sonuç değil, **sebep**
+de kırmızıya dönüyor.
+
+### Testler kısıtı yakaladı — duyuru yayınlanamıyordu
+
+İlk koşuda `0065`in kendi testleri patladı:
+
+```
+ERROR: new row for relation "bildirim_kuyrugu"
+       violates check constraint "bildirim_kuyrugu_tur_check"
+```
+
+0093 `tur` sütununa dört değer saymıştı. Beşincisi eklenmeden tetikleyici
+ilk duyuruda patlıyor ve hata tetikleyicinin içinden geldiği için
+**öğretmen "duyuru kaydedilemedi" der, sebebini göremezdi.**
+
+Kısıt **kaldırılmadı, genişletildi**: liste yine kapalı, yalnız `duyuru`
+eklendi. Açık uçlu bırakmak, yazım hatasıyla gelen bir türün (`duyru`)
+sessizce kuyruğa girip hiçbir yere gitmemesine yol açardı. `10j` bunu
+ölçüyor.
+
+### Yedi prova
+
+Her kural tek tek kaldırılıp testin kırmızıya döndüğü görüldü:
+kaldırılmış duyuru denetimi · arşiv şube denetimi · pasif öğrenci
+elemesi · metnin duyurudan gelmesi · tetikleyicinin tablosu · fonksiyonun
+`anon`a kapalılığı · tür kısıtı. Yedisi de döndü.
+
+### Metin bildirime konuyor — mesajdan farklı, bilerek
+
+0093'te öğretmenin **özel mesajının** metni bildirime konmamıştı: kilit
+ekranı başkası tarafından görülebilir. Duyuruda konuyor, çünkü duyuru
+zaten bütün şubeye yapılan bir ilan — kişiye özel bilgi taşımıyor ve
+bütün değeri anındalığında. Karar öğretmenin.
+
+### Service worker: güvence "yokluk"tan "kapsam"a geçti
+
+`pwa-denetimi` bugüne kadar **hiç service worker olmadığını** ölçüyordu
+ve gerekçesi doğruydu: kökte (`sekizkyal.com/`) eski uygulama duruyor,
+yanlış kapsamlı bir işçi onu ele geçirebilirdi. `kod-fisi.ts` de bu
+kararı not etmişti.
+
+Bildirim bir service worker gerektiriyor. Eski uygulamanın korunması yine
+güvence altında ama **koruyan şey artık yokluk değil**:
+
+- **Tembel kayıt** — bildirimi açmayan öğrencinin cihazında hiç oluşmuyor.
+- **Kapsam `/yeni/`** — kökü kontrol etmesi tarayıcı tarafından
+  engelleniyor; kayıttan sonra kök sayfa açılıp kontrolcüsüz olduğu
+  **ölçülerek** doğrulanıyor.
+- **`fetch` dinleyicisi yok** — hiçbir isteği karşılamıyor, yani sürüm
+  denetimini de bozamıyor. Önbellekleyen bir işçi öğretmenin "yayına
+  aldım ama değişmedi" demesine yol açardı.
+
+Dördü de `pwa-denetimi` 5. bölümde ölçülüyor. `kod-fisi.ts`'deki artık
+doğru olmayan not düzeltildi — **yanlış kalmış bir gerekçe, hiç
+yazılmamış gerekçeden kötü.**
+
+### Öğrenci kartı: izin yalnız dokunuşla
+
+`BildirimKarti` panonun altında, `KodYenilemeKarti`'nın üstünde. Ayrı bir
+Ayarlar ekranı açılmadı; kabukta dört sekme var ve bu bir kez dokunulup
+bırakılacak bir iş.
+
+İzin **sayfa açılışında hiç istenmiyor**. İki sebeple: tarayıcı kullanıcı
+hareketi olmayan isteği sessizce reddediyor, ve ne için izin istendiğini
+okumadan "hayır" diyen öğrenciye tarayıcı **bir daha sormuyor**. Tek
+atışlık bir hak, açıklama okunmadan harcanmamalı. `B1` bunu sayıyor.
+
+Reddedilmiş izinde "aç" düğmesi **gösterilmiyor** — yazdırma kusurunda
+öğrenilen ders: çalışmayan düğme, olmayan düğmeden kötü.
+
+### Son tarih hatırlatması olmadan dört olaydan biri hiç çalışmıyordu
+
+Diğer üçü öğretmenin bir eyleminden doğuyor ve tetikleyici kuyruğa
+yazıyor. "Son tarih yarın" ise **zamanın geçmesinden** doğuyor; onu
+kuyruğa koyacak tetikleyici olamaz. `push-gonder` artık **anahtarla**
+çağrıldığında `son_tarih_hatirlatmalarini_kuyrukla()` çalıştırıyor;
+jetonla gelen dürtmede çalıştırmıyor (yoksa günde bir olması gereken iş
+günde onlarca kez koşardı). `.github/workflows/bildirim-supurme.yml`
+akşam 19:23'te çağırıyor.
+
+### Ölçülemeyen
+
+Bildirimin telefona **düştüğü**. Konteynerde gerçek push servisi de
+telefon da yok. Ölçülen: kuyruğun kararı, kartın davranışı, servis
+işçisinin sınırları. Teslim, öğretmenin kendi telefonunda görülecek.

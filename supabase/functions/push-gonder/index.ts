@@ -87,6 +87,29 @@ Deno.serve(async (istek) => {
     if (error) return yanit({ hata: 'Yetkisiz' }, 401);
   }
 
+  /* ---- Son tarih hatırlatmaları — YALNIZ SÜPÜRMEDE ---- */
+  /*
+   * Bu çağrı olmadan dört olaydan biri HİÇ ÇALIŞMAZ. Diğer üçü
+   * (yeni ödev · puan · mesaj/duyuru) öğretmenin bir eyleminden doğuyor
+   * ve tetikleyici kuyruğa yazıyor. "Son tarih yarın" ise bir eylemden
+   * değil, ZAMANIN GEÇMESİNDEN doğuyor; onu kuyruğa koyacak bir
+   * tetikleyici olamaz, çağıran birine ihtiyacı var.
+   *
+   * NEDEN YALNIZ ANAHTARLI ÇAĞRIDA. Jetonla gelen dürtme, öğretmen her
+   * ödev yayınladığında ya da her puan girdiğinde çalışıyor. Hatırlatma
+   * üretimini oraya koysaydık, günde bir kez olması gereken iş günde
+   * onlarca kez koşardı. Kuyruktaki tekillik ikinci bildirimi düşürürdü,
+   * yani öğrenci zarar görmezdi — ama veritabanı boşuna çalışırdı ve
+   * "günde bir" kuralı kodda hiçbir yerde yazılı olmazdı.
+   *
+   * Hata DURDURMUYOR: hatırlatma üretilemese bile kuyrukta bekleyen
+   * öteki bildirimler gitmeli.
+   */
+  if (anahtarDogru) {
+    const { error } = await db.rpc('son_tarih_hatirlatmalarini_kuyrukla');
+    if (error) console.error('Son tarih hatırlatmaları kuyruklanamadı:', error.message);
+  }
+
   /* ---- Kuyruğu al ---- */
   const { data: kuyruk, error: kuyrukHatasi } = await db.rpc('bildirim_kuyrugu_al', {
     p_adet: Math.min(Math.max(Number(govde.adet ?? 100), 1), 200),

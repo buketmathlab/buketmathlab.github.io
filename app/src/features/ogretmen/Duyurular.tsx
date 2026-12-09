@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { bildirimleriDurt } from '@/lib/bildirim-durt';
 import { SayfaBasligi } from '@/components/layout/Kabuk';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -85,6 +86,7 @@ export function Duyurular() {
         p_metin: duyuruMetni(metin),
         p_siniflar: seciliSubeler.map((s) => s.id),
       });
+      bildirimleriDurt();
       bildir('Duyuru gönderildi', 'basari');
       setMetin('');
       setSecili([]);

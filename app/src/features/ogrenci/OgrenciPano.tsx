@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { BildirimKarti } from './BildirimKarti';
 import { DuyuruKarti } from './DuyuruKarti';
 import { AnketKarti } from '@/features/anket/AnketKarti';
 import { DurustlukKarti } from './DurustlukKarti';
@@ -197,6 +198,15 @@ export function OgrenciPano() {
               <DurustlukKarti />
             </li>
           </ul>
+
+          {/* BİLDİRİMLER — kod yenilemenin hemen üstünde.
+              Bir kez açılıp bir daha dokunulmayacak bir iş, yani günlük
+              ödev akışının üstüne çıkmamalı; ama kod yenilemeden daha sık
+              aranacağı için ondan önce geliyor. Ölçülmesi gereken şey
+              buradaki SIRA değil, ödev kartlarının yerinden oynamaması. */}
+          <div className="mt-4">
+            <BildirimKarti />
+          </div>
 
           {/* KOD YENİLEME — panonun EN ALTINDA (0046).
               Yılda bir, belki hiç kullanılmayacak bir iş; her gün açılan

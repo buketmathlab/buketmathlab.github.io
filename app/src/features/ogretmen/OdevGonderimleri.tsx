@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { bildirimleriDurt } from '@/lib/bildirim-durt';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -452,6 +453,7 @@ function Puanlama({
         p_puan: n,
         p_yorum: yorum.trim() || null,
       });
+      bildirimleriDurt();
       bildir(`${satir.ogrenci} için ${n} puan kaydedildi`, 'basari');
       onKaydedildi();
     } catch (e) {

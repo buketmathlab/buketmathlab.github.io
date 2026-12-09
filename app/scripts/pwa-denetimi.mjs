@@ -9,9 +9,11 @@
  * 2. SÜRÜM ŞERİDİ ÇALIŞIYOR MU. Farklı sürümde çıkıyor, aynı sürümde
  *    ÇIKMIYOR (denetimin gerçekten ölçtüğünün kanıtı), kapatılınca geri
  *    gelmiyor, "Yenile" adrese sürümü yazıyor.
- * 3. HİÇBİR SERVICE WORKER KAYDEDİLMİYOR. Bu turun en önemli kararının
- *    kanıtı: kök adresteki eski uygulamanın etkilenmesi imkânsız, çünkü
- *    ortada bir service worker yok.
+ * 3. SERVICE WORKER SINIRLARI İÇİNDE Mİ. 0094'e kadar burada "hiç service
+ *    worker yok" ölçülüyordu; bildirim bir tane getirdi. Kök adresteki
+ *    eski uygulamanın korunması yine güvence altında ama gerekçe değişti:
+ *    kayıt tembel (bildirimi açmayanda hiç oluşmuyor), kapsamı `/yeni/`
+ *    ve hiçbir isteği karşılamıyor. Üçü de burada ölçülüyor.
  *
  * Ön koşul: repo kökünde `npx http-server -p 8788 -s .`
  */
@@ -167,7 +169,26 @@ console.log('\n4 — "ŞİMDİ DEĞİL" KALICI');
   await p.close();
 }
 
-console.log('\n5 — SERVICE WORKER YOK (bu turun asıl güvencesi)');
+/*
+ * 5 — SERVICE WORKER: KENDİLİĞİNDEN KAYDEDİLMİYOR, KAPSAMI `/yeni/`
+ *
+ * BU BÖLÜMÜN GEREKÇESİ 0094'TE DEĞİŞTİ. Önce "hiç service worker yok"
+ * ölçülüyordu; gerekçe, kök adresteki ESKİ uygulamanın etkilenmemesiydi.
+ *
+ * 0094 bildirim için bir service worker getirdi. Eski uygulamanın
+ * korunması yine güvence altında ama koruyan şey artık yokluk değil,
+ * ÜÇ ÖLÇÜLEBİLİR KURAL:
+ *
+ *   1. TEMBEL KAYIT — sayfa açılırken hiçbir şey kaydedilmiyor. Bildirimi
+ *      açmayan öğrencinin cihazında service worker hiç oluşmuyor.
+ *   2. KAPSAM — kaydedildiğinde kapsamı `/yeni/`. Kökü kontrol etmesi
+ *      tarayıcı tarafından engelleniyor; burada ölçülerek doğrulanıyor.
+ *   3. ÖNBELLEK YOK — işçide `fetch` dinleyicisi yok. Hiçbir isteği
+ *      karşılamıyor, yani sürüm denetimini de bozamıyor. (Önbellekleyen
+ *      bir işçi, öğretmenin "yayına aldım ama değişmedi" demesine yol
+ *      açardı.)
+ */
+console.log('\n5 — SERVICE WORKER: TEMBEL, KAPSAMLI, ÖNBELLEKSİZ');
 {
   const { p, swIstekleri } = await ac();
   const kayitli = await p.evaluate(async () => {
@@ -179,12 +200,46 @@ console.log('\n5 — SERVICE WORKER YOK (bu turun asıl güvencesi)');
       kontrolcu: navigator.serviceWorker.controller ? 'VAR' : null,
     };
   });
-  if (kayitli.sayi !== 0) hata(`${kayitli.sayi} service worker kaydı var`);
-  else ok('kayıtlı service worker yok');
+  if (kayitli.sayi !== 0) hata(`${kayitli.sayi} service worker kaydı var — kayıt TEMBEL olmalı`);
+  else ok('sayfa açılışında kayıtlı service worker yok (tembel kayıt)');
   if (kayitli.kontrolcu) hata('sayfayı bir service worker kontrol ediyor');
   else ok('sayfayı kontrol eden service worker yok');
-  if (swIstekleri.length) hata(`sw isteği yapıldı: ${swIstekleri.join(', ')}`);
-  else ok('sw.js isteği hiç yapılmadı — eski uygulama etkilenemez');
+  if (swIstekleri.length) hata(`sw isteği kendiliğinden yapıldı: ${swIstekleri.join(', ')}`);
+  else ok('sw.js kendiliğinden istenmedi — bildirimi açmayan etkilenmiyor');
+
+  // ÖNBELLEK YOK: kaynakta `fetch` dinleyicisi bulunmamalı.
+  const swKaynak = await readFile(join(YENI, 'sw.js'), 'utf8');
+  if (/addEventListener\(\s*['"]fetch['"]/.test(swKaynak)) {
+    hata("sw.js'de fetch dinleyicisi var — önbellek sürüm denetimini bozar");
+  } else ok('sw.js hiçbir isteği karşılamıyor (fetch dinleyicisi yok)');
+
+  // KAPSAM: elle kaydedilince `/yeni/` ile sınırlı mı, kök etkileniyor mu.
+  const kapsam = await p.evaluate(async () => {
+    try {
+      const k = await navigator.serviceWorker.register('/yeni/sw.js', { scope: '/yeni/' });
+      await navigator.serviceWorker.ready;
+      return { scope: k.scope, hata: null };
+    } catch (e) {
+      return { scope: null, hata: String(e) };
+    }
+  });
+  if (kapsam.hata) hata(`sw kaydedilemedi: ${kapsam.hata}`);
+  else if (kapsam.scope !== new URL('/yeni/', ADRES).href) {
+    hata(`sw kapsamı beklenmedik: ${kapsam.scope}`);
+  } else ok(`sw kapsamı ${kapsam.scope} — kökü kontrol edemez`);
+
+  // Kökteki ESKİ uygulama: kaydın ardından bile kontrolsüz kalmalı.
+  {
+    const kok = await b.newPage();
+    await kok.goto(new URL('/', ADRES).href, { waitUntil: 'domcontentloaded' });
+    await kok.waitForTimeout(400);
+    const kontrolcu = await kok.evaluate(() =>
+      'serviceWorker' in navigator && navigator.serviceWorker.controller ? 'VAR' : null,
+    );
+    if (kontrolcu) hata('KÖKTEKİ eski uygulamayı service worker kontrol ediyor');
+    else ok('kök adres kayıttan sonra da kontrolsüz — eski uygulama etkilenmiyor');
+    await kok.close();
+  }
 
   // Manifest tarayıcı tarafından da bulunabiliyor mu
   const m = await p.evaluate(() =>

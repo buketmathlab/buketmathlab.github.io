@@ -143,6 +143,32 @@ panelin Secrets bölümünde durmalı.
 Dürtme reddedilse bile bildirim kaybolmaz: kuyruk veritabanında durur ve
 süpürme gönderir.
 
+## Zamanlanmış süpürme — son tarih hatırlatması
+
+`.github/workflows/bildirim-supurme.yml` her akşam 19:23'te (İstanbul)
+fonksiyonu `x-sekiz-anahtar` başlığıyla çağırır.
+
+Bu iş yalnız "kaçan dürtmeleri toplamak" değil: **dört olaydan biri
+olmadan hiç çalışmaz.** "Son tarih yaklaşıyor" bir eylemden değil,
+zamanın geçmesinden doğuyor; onu kuyruğa koyacak bir tetikleyici
+olamaz. Fonksiyon, ANAHTARLA çağrıldığında kuyruğu boşaltmadan önce
+`son_tarih_hatirlatmalarini_kuyrukla()` çalıştırır. Jetonla gelen
+dürtmede çalıştırmaz — yoksa öğretmen her ödev yayınladığında günde bir
+olması gereken iş onlarca kez koşardı.
+
+GitHub tarafına tek bir secret gerekiyor:
+
+- Depo → **Settings → Secrets and variables → Actions → New repository
+  secret**
+- Ad: `PUSH_TETIK_ANAHTARI`
+- Değer: Supabase panelindeki aynı adlı secret'la **birebir aynı**
+
+Ayrışırsa fonksiyon 401 döner ve iş kırmızı yanar; sessizce bozulmaz.
+
+> **0094'te `index.ts` değişti.** Yukarıdaki hatırlatma çağrısı eklendi.
+> Fonksiyon daha önce yüklendiyse panelden bir kez daha yüklenmeli;
+> yoksa süpürme çalışır ama hatırlatma üretmez.
+
 ## Dürüst sınır
 
 Bildirimin cihaza DÜŞTÜĞÜ ancak gerçek bir telefonda görülebilir.

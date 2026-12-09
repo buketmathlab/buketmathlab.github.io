@@ -151,9 +151,17 @@ export type Fis = {
  * ok zinciri, yani fiilsiz. Veliye "sen" demeden iki fişin ortak
  * kalabildiği tek nokta bu.
  *
- * AÇIK KALAN: depoda service worker YOK (bilinçli karar, `pwa-denetimi`
- * her koşuda ölçüyor). Bu yüzden fiş "uygulama olarak ekle" diyor ama
- * ekranın tarayıcı çubuğu olmadan açılacağına dair bir SÖZ VERMİYOR.
+ * AÇIK KALAN: fiş "uygulama olarak ekle" diyor ama ekranın tarayıcı
+ * çubuğu olmadan açılacağına dair bir SÖZ VERMİYOR.
+ *
+ * 0094'TE DEĞİŞEN: depoda artık bir service worker var (`public/sw.js`),
+ * ama YALNIZ BİLDİRİM İÇİN ve yalnız öğrenci bildirimi açtığında
+ * kaydediliyor. Önceki not "depoda service worker yok" diyordu; bu artık
+ * doğru değil, bu yüzden düzeltildi. Eski uygulamanın korunması hâlâ
+ * güvence altında ama gerekçesi değişti: koruyan şey yokluk değil,
+ * KAPSAM — `/yeni/sw.js`'in kapsamı `/yeni/` ve köke erişmesi tarayıcı
+ * tarafından engelleniyor. `pwa-denetimi` bunu ve işçinin hiçbir isteği
+ * karşılamadığını (önbellek yok) her koşuda ölçüyor.
  */
 const KURULUM_OGRENCI: readonly string[] = [
   `iOS: Safari’de ${ADRES} yaz (Chrome ya da Google değil).`,

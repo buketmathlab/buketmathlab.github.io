@@ -1,0 +1,86 @@
+# SEKİZ — BİLDİRİM SÜPÜRMESİ
+#
+# NEDEN VAR
+# Tetikleyiciler (0093, 0094) olayı KUYRUĞA yazıyor; kuyruğu gönderen
+# `push-gonder` Edge Function'ı. Kuyruk kendiliğinden boşalmıyor — biri
+# fonksiyonu çağırmalı.
+#
+# Normalde bunu öğretmenin tarayıcısı yapıyor ("dürtme"): ödev
+# yayınlandığı, puan girildiği, mesaj ya da duyuru yazıldığı anda. Ama
+# dürtme KAÇABİLİR — sekme kapanır, ağ düşer, telefon uyur. Bu nöbetçi
+# o kaçanları toplar.
+#
+# BUNDAN DAHA ÖNEMLİSİ: SON TARİH HATIRLATMASI
+# Öğretmenin seçtiği dört olaydan biri "son tarih yaklaşıyor". O bir
+# EYLEMDEN değil, ZAMANIN GEÇMESİNDEN doğuyor; onu kuyruğa koyacak bir
+# tetikleyici olamaz. `push-gonder` anahtarla çağrıldığında önce
+# `son_tarih_hatirlatmalarini_kuyrukla()` çalıştırıyor. Yani bu iş
+# olmadan o olay HİÇ ÇALIŞMAZ — geciktirmekten değil, hiç olmamaktan söz
+# ediyoruz.
+#
+# NEDEN AKŞAM
+# Hatırlatma "yarın teslim" diyor. Sabah gönderilse öğrenci okulda olur
+# ve akşam unutur; gece gönderilse kimse görmez. 19:23 (İstanbul) ders
+# sonrası, ödevin hâlâ yapılabileceği bir saat. Dakika 23: her iş saat
+# başında koşarsa GitHub kuyruğa alıyor ve iş gecikiyor.
+#
+# NEDEN AYRI DOSYA
+# `uyanik-tut.yml` Supabase'i uyanık tutuyor, `alan-adi-nobetci.yml`
+# adresi izliyor. Üçü ayrı arıza ve biri kırmızıyken ötekinin ne dediği
+# görünmeli. Aynı işe konsalardı maskelenirlerdi.
+#
+# DÜRÜST SINIR
+# GitHub, 60 gün hareketsiz depolarda zamanlanmış işleri durduruyor. Yaz
+# tatilinde depo sessizleşirse bu süpürme de susar — o dönemde zaten ödev
+# verilmiyor, ama bilinerek kabul edilmiş bir sınır.
+#
+# GEREKEN SECRET: `PUSH_TETIK_ANAHTARI`
+# Supabase panelindeki Edge Function secret'ıyla BİREBİR AYNI olmalı.
+# Ayrışırsa fonksiyon 401 döner ve bu iş kırmızı yanar — yani sessizce
+# bozulmaz. (Depo herkese açık; anahtar yalnız GitHub secret'ında durur.)
+
+name: Bildirim süpürmesi
+
+on:
+  schedule:
+    - cron: '23 16 * * *' # 19:23 İstanbul (UTC+3)
+  workflow_dispatch: # elle de çalıştırılabilsin
+
+jobs:
+  supur:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kuyruğu gönder
+        env:
+          ANAHTAR: ${{ secrets.PUSH_TETIK_ANAHTARI }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${ANAHTAR}" ]; then
+            echo "PUSH_TETIK_ANAHTARI secret'ı tanımlı değil."
+            echo "Depo → Settings → Secrets and variables → Actions → New repository secret"
+            exit 1
+          fi
+
+          UC="https://oymueccauhprkgdrbqtv.supabase.co/functions/v1/push-gonder"
+
+          # `--form-string` değil, sabit JSON: gövdede değişken yok.
+          # `-sS` sessiz ama hatayı yazar; `-w` HTTP kodunu ayrı satıra alır.
+          YANIT=$(curl -sS -X POST "$UC" \
+            -H "x-sekiz-anahtar: ${ANAHTAR}" \
+            -H 'Content-Type: application/json' \
+            -d '{"adet":200}' \
+            -w '\n%{http_code}')
+
+          KOD=$(printf '%s' "$YANIT" | tail -n1)
+          GOVDE=$(printf '%s' "$YANIT" | sed '$d')
+
+          echo "HTTP $KOD"
+          echo "$GOVDE"
+
+          if [ "$KOD" != "200" ]; then
+            echo ""
+            echo "Süpürme başarısız. 401 ise GitHub'daki anahtar ile Supabase"
+            echo "panelindeki PUSH_TETIK_ANAHTARI ayrışmış demektir."
+            exit 1
+          fi

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { bildirimleriDurt } from '@/lib/bildirim-durt';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Field, Textarea } from '@/components/ui/Field';
@@ -66,6 +67,7 @@ export function Yazisma({
     try {
       await rpc('mesaj_gonder', { ...gonderParametreleri, p_metin: t });
       setMetin('');
+      bildirimleriDurt();
       gonderildi();
       bildir('Mesaj gönderildi', 'basari');
     } catch (e) {

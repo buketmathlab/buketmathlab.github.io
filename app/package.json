@@ -53,6 +53,7 @@
     "el-yazisi-denetim": "node scripts/el-yazisi-denetimi.mjs",
     "tarih-denetim": "node scripts/odev-tarihleri-denetimi.mjs",
     "calisma-denetim": "node scripts/calisma-kagidi-denetimi.mjs",
+    "bildirim-denetim": "node scripts/bildirim-denetimi.mjs",
     "kok-geri-alma": "node scripts/geri-alma-kok.mjs",
     "kapsam-geri-alma": "node scripts/geri-alma-kapsam.mjs"
   },

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { bildirimleriDurt } from '@/lib/bildirim-durt';
 import { useNavigate } from 'react-router-dom';
 import { SayfaBasligi } from '@/components/layout/Kabuk';
 import { Button } from '@/components/ui/Button';
@@ -91,6 +92,8 @@ export function Odevler() {
     setIslemde(true);
     try {
       await rpc('odev_yayinla', { p_token: oturum?.token, p_id: o.id });
+      // Kuyruğa düşen bildirim beklemeden çıksın; düşerse süpürme gönderir.
+      bildirimleriDurt();
       bildir(`${o.baslik} yayınlandı — ${o.sinif} sınıfı artık görebilir`, 'basari');
       yenile();
     } catch (e) {
