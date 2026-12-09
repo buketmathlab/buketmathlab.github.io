@@ -1,0 +1,155 @@
+/**
+ * SEKİZ — bildirim gönderici (Supabase Edge Function)
+ *
+ * NEDEN BU FONKSİYON VAR
+ * Web Push göndermek VAPID imzası ve push servisine giden bir HTTP
+ * isteği gerektiriyor; ikisi de SQL'den yapılamaz. Ama KİME ne
+ * gideceğine burası karar vermiyor.
+ *
+ * İŞ BÖLÜMÜ — `dosya-url` ile birebir aynı:
+ *   1. Fonksiyon veritabanına SORAR: `bildirim_kuyrugu_al()`
+ *   2. Dönen satırları gönderir ve sonucu `bildirim_isaretle` ile yazar
+ *
+ * Yani fonksiyon karar vermiyor, yalnız gönderiyor. Kapsam kuralları
+ * (arşiv sınıf, pasif öğrenci, taslak ödev, bayat bildirim) 0093'te,
+ * tek yerde.
+ *
+ * SERVICE_ROLE ve VAPID GİZLİ ANAHTARI yalnız bu fonksiyonun ortam
+ * değişkenlerinde durur. Tarayıcıya asla gitmez.
+ *
+ * -----------------------------------------------------------------------------
+ * KİM ÇAĞIRABİLİR — İKİ YOL
+ *
+ * Bu uç açık bırakılsaydı, eline anon anahtarı geçen biri onu durmadan
+ * çağırıp ücretsiz plandaki çağrı hakkını tüketebilirdi. İçerik
+ * kuyruktan geldiği için SAHTE BİLDİRİM üretemezdi ama sistemi
+ * durdurabilirdi. İki meşru yol var:
+ *
+ *   • `x-sekiz-anahtar` başlığı — zamanlanmış süpürme (GitHub Actions)
+ *     bu yolu kullanır; anahtar depoda değil, GitHub secret'ında.
+ *   • `jeton` gövdesi — ÖĞRETMENİN oturum jetonu. Ödev yayınlandıktan
+ *     hemen sonra tarayıcı burayı dürtsün diye. Jeton
+ *     `bildirim_sayilari` ile doğrulanıyor: o uç yalnız öğretmene açık,
+ *     yani "canlı oturumu olan bir öğretmen mi" sorusunun hazır cevabı.
+ *     Dürtme reddedilse bile bildirim kaybolmaz; süpürme yine gönderir.
+ */
+
+import { createClient } from 'jsr:@supabase/supabase-js@2';
+import webpush from 'npm:web-push@3.6.7';
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers':
+    'authorization, x-client-info, apikey, content-type, x-sekiz-anahtar',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
+const yanit = (govde: unknown, durum = 200) =>
+  new Response(JSON.stringify(govde), {
+    status: durum,
+    headers: { ...CORS, 'Content-Type': 'application/json' },
+  });
+
+Deno.serve(async (istek) => {
+  if (istek.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+
+  const ADRES = Deno.env.get('SUPABASE_URL')!;
+  const SERVIS = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+  const VAPID_ACIK = Deno.env.get('VAPID_PUBLIC');
+  const VAPID_GIZLI = Deno.env.get('VAPID_PRIVATE');
+  const VAPID_KIMLIK = Deno.env.get('VAPID_SUBJECT') ?? 'mailto:sekiz@sekizkyal.com';
+  const TETIK_ANAHTARI = Deno.env.get('PUSH_TETIK_ANAHTARI');
+
+  if (!VAPID_ACIK || !VAPID_GIZLI) {
+    // Anahtar kurulmadan çağrılırsa SESSİZ KALMIYOR: kurulum eksikse
+    // bunu bilmek gerekiyor, bildirimlerin neden gelmediğini aramak değil.
+    return yanit({ hata: 'VAPID anahtarları kurulmamış' }, 500);
+  }
+  webpush.setVapidDetails(VAPID_KIMLIK, VAPID_ACIK, VAPID_GIZLI);
+
+  const db = createClient(ADRES, SERVIS);
+
+  /* ---- Çağıran kim? ---- */
+  let govde: { jeton?: string; adet?: number } = {};
+  try {
+    govde = await istek.json();
+  } catch {
+    govde = {};
+  }
+
+  const anahtarDogru =
+    !!TETIK_ANAHTARI && istek.headers.get('x-sekiz-anahtar') === TETIK_ANAHTARI;
+
+  if (!anahtarDogru) {
+    if (!govde.jeton) return yanit({ hata: 'Yetkisiz' }, 401);
+    // Öğretmen jetonu mu — cevabı veritabanı veriyor.
+    const { error } = await db.rpc('bildirim_sayilari', { p_token: govde.jeton });
+    if (error) return yanit({ hata: 'Yetkisiz' }, 401);
+  }
+
+  /* ---- Kuyruğu al ---- */
+  const { data: kuyruk, error: kuyrukHatasi } = await db.rpc('bildirim_kuyrugu_al', {
+    p_adet: Math.min(Math.max(Number(govde.adet ?? 100), 1), 200),
+  });
+  if (kuyrukHatasi) return yanit({ hata: kuyrukHatasi.message }, 500);
+
+  const satirlar = (kuyruk ?? []) as Array<{
+    id: string;
+    baslik: string;
+    metin: string;
+    yol: string;
+    abonelikler: Array<{ endpoint: string; p256dh: string; auth: string }>;
+  }>;
+
+  const basarili: string[] = [];
+  const basarisiz: string[] = [];
+  const olenler: string[] = [];
+
+  for (const s of satirlar) {
+    // ABONELİĞİ OLMAYAN SATIR BAŞARILI SAYILIYOR: öğrenci bildirimi
+    // açmamış demektir ve o satır sonsuza kadar denenmemeli.
+    if (!s.abonelikler || s.abonelikler.length === 0) {
+      basarili.push(s.id);
+      continue;
+    }
+
+    const yuk = JSON.stringify({ baslik: s.baslik, metin: s.metin, yol: s.yol });
+    let enAzBiri = false;
+
+    for (const a of s.abonelikler) {
+      try {
+        await webpush.sendNotification(
+          { endpoint: a.endpoint, keys: { p256dh: a.p256dh, auth: a.auth } },
+          yuk,
+          { TTL: 12 * 60 * 60 },
+        );
+        enAzBiri = true;
+      } catch (e) {
+        const kod = (e as { statusCode?: number }).statusCode;
+        // 404/410: cihaz artık yok. Listede tutmak her süpürmede boşuna
+        // ağ harcamak olurdu.
+        if (kod === 404 || kod === 410) olenler.push(a.endpoint);
+      }
+    }
+
+    (enAzBiri ? basarili : basarisiz).push(s.id);
+  }
+
+  /* ---- Sonuçları yaz ---- */
+  if (basarili.length) {
+    await db.rpc('bildirim_isaretle', { p_idler: basarili, p_basarili: true });
+  }
+  if (basarisiz.length) {
+    await db.rpc('bildirim_isaretle', { p_idler: basarisiz, p_basarili: false });
+  }
+  for (const endpoint of olenler) {
+    await db.rpc('push_abonelik_sil', { p_endpoint: endpoint });
+  }
+
+  return yanit({
+    bakilan: satirlar.length,
+    gonderilen: basarili.length,
+    basarisiz: basarisiz.length,
+    silinen_cihaz: olenler.length,
+  });
+});

@@ -317,6 +317,52 @@ begin
     raise exception '8d: başarılı işaretleme damga atmadı';
   end if;
 
+  -- ===========================================================================
+  raise notice '--- 9. Bayat bildirim gönderilmiyor (tazelik kuralı) ---';
+  -- ===========================================================================
+  /*
+   * NEDEN ÖLÇÜLÜYOR: SQL panelde çalıştırılıp gönderici günler sonra
+   * bağlanırsa, biriken her şey ilk koşuda bir anda giderdi. Öğrenci
+   * yirmi bildirimi aynı anda alır ve bir haftalık "yeni ödev" haberi
+   * zaten anlamsız.
+   */
+  insert into public.bildirim_kuyrugu
+    (rol, kisi_id, tur, baslik, metin, yol, kaynak_id, olusturma)
+  values ('ogrenci', o_b, 'yeni_odev', 'Eski', 'Bayat satır', '/ogrenci',
+          gen_random_uuid(), now() - interval '3 days')
+  returning id into g_id;
+
+  perform public.bildirim_kuyrugu_al(200);
+
+  if (select vazgecildi from public.bildirim_kuyrugu where id = g_id) is null then
+    raise exception '9a: 3 gün önceki satır emekliye ayrılmadı';
+  end if;
+  if (select gonderildi from public.bildirim_kuyrugu where id = g_id) is not null then
+    raise exception '9b: bayat satır GÖNDERİLDİ damgası aldı — emekli ile gönderilmiş karıştı';
+  end if;
+
+  -- Bayat satır dönen listede OLMAMALI.
+  if exists (
+    select 1 from jsonb_array_elements(public.bildirim_kuyrugu_al(200)) e
+     where (e->>'id')::uuid = g_id
+  ) then
+    raise exception '9c: bayat satır gönderilecekler listesinde';
+  end if;
+
+  -- TAZE satır dönmeye devam ediyor: kural fazla geniş süpürmüyor.
+  insert into public.bildirim_kuyrugu
+    (rol, kisi_id, tur, baslik, metin, yol, kaynak_id)
+  values ('ogrenci', o_b, 'yeni_odev', 'Taze', 'Bugünkü satır', '/ogrenci',
+          gen_random_uuid())
+  returning id into m_id;
+
+  if not exists (
+    select 1 from jsonb_array_elements(public.bildirim_kuyrugu_al(200)) e
+     where (e->>'id')::uuid = m_id
+  ) then
+    raise exception '9d: TAZE satır da süpürüldü — kural fazla geniş';
+  end if;
+
   raise notice '';
-  raise notice 'BİLDİRİM TESTLERİ: 8 GRUP GEÇTİ';
+  raise notice 'BİLDİRİM TESTLERİ: 9 GRUP GEÇTİ';
 end $$;

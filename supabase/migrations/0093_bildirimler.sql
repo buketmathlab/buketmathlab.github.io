@@ -90,6 +90,10 @@ create table if not exists public.bildirim_kuyrugu (
   kaynak_id   uuid not null,
   olusturma   timestamptz not null default now(),
   gonderildi  timestamptz,
+  -- BAYATLAYAN BİLDİRİM GÖNDERİLMEDEN EMEKLİYE AYRILIYOR (aşağıdaki
+  -- `bildirim_kuyrugu_al`). Damgası burada duruyor ki "gitmedi" ile
+  -- "gitmesine gerek kalmadı" birbirine karışmasın.
+  vazgecildi  timestamptz,
   deneme      integer not null default 0
 );
 
@@ -100,7 +104,7 @@ create unique index if not exists bildirim_kuyrugu_tekil_idx
 -- Gönderici yalnız bekleyenleri istiyor; kısmi dizin küçük kalır.
 create index if not exists bildirim_kuyrugu_bekleyen_idx
   on public.bildirim_kuyrugu (olusturma)
-  where gonderildi is null;
+  where gonderildi is null and vazgecildi is null;
 
 -- -----------------------------------------------------------------------------
 -- KUYRUĞA YAZAN YARDIMCI
@@ -379,13 +383,38 @@ $$;
 -- adreslerini çekebilirdi. Yalnız Edge Function'ın `service_role`
 -- anahtarıyla çağrılıyorlar.
 -- -----------------------------------------------------------------------------
+/*
+ * TAZELİK KURALI — BİRİKMİŞ KUYRUK AÇILIŞTA SEL OLMASIN.
+ *
+ * İlk yazımda bu uç yalnız "gönderilmemiş" satırlara bakıyordu, YAŞA
+ * BAKMIYORDU. Öğretmenin sıralaması düşünülünce kusur çıktı: SQL
+ * panelde çalıştırılır ve gönderici günler sonra bağlanırsa, ilk koşuda
+ * biriken her şey bir anda giderdi. Öğrenci yirmi bildirimi aynı anda
+ * alır — ve bir haftalık "yeni ödev" haberi zaten anlamsız.
+ *
+ * Bu yüzden uç ÖNCE bayatlamışları emekliye ayırıyor, SONRA tazeleri
+ * veriyor. 24 saat bilinçli: bir günü geçmiş bildirimin öğrenciye
+ * söyleyeceği bir şey kalmıyor, ödev zaten uygulamada görünüyor.
+ *
+ * Emekliye ayırmak SİLMEK DEĞİL: `vazgecildi` damgası kalıyor, yani
+ * "neden gitmedi" sorusunun cevabı kayıtta duruyor.
+ */
 create or replace function public.bildirim_kuyrugu_al(p_adet integer default 50)
 returns jsonb
-language sql
+language plpgsql
 security definer
 set search_path = public, extensions, pg_temp
 as $$
-  select coalesce(jsonb_agg(satir), '[]'::jsonb) from (
+declare
+  v_sonuc jsonb;
+begin
+  update public.bildirim_kuyrugu
+     set vazgecildi = now()
+   where gonderildi is null
+     and vazgecildi is null
+     and olusturma < now() - interval '24 hours';
+
+  select coalesce(jsonb_agg(satir), '[]'::jsonb) into v_sonuc from (
     select jsonb_build_object(
              'id', k.id,
              'baslik', k.baslik,
@@ -401,10 +430,14 @@ as $$
            ) as satir
       from public.bildirim_kuyrugu k
      where k.gonderildi is null
+       and k.vazgecildi is null
        and k.deneme < 5
      order by k.olusturma
      limit greatest(1, least(coalesce(p_adet, 50), 200))
   ) s;
+
+  return v_sonuc;
+end;
 $$;
 
 create or replace function public.bildirim_isaretle(p_idler uuid[], p_basarili boolean)

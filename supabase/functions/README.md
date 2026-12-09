@@ -87,3 +87,63 @@ kullanılmıyor — yani kurulumu Faz 2B'ye kadar erteleyebilirsiniz. Kurmadan
   bunu yalnız öğrenci çözüm sayfasında başarı sayıp mevcut dosyayı kullanıyor
   (`cozumSayfasiYukle`). Tanıma dar tutuldu — başka hataları "zaten var"
   saymak, dosyası yüklenmemiş gönderimi kabul ettirirdi.
+
+---
+
+# Edge Function — bildirim gönderici (`push-gonder`)
+
+## Ne işe yarar
+
+Öğrencinin telefonuna bildirim gönderir. **Kime gideceğine karar
+vermez** — onu veritabanı söyler (`0093_bildirimler.sql`). Fonksiyon
+kuyruğu alır, gönderir, sonucu yazar.
+
+`dosya-url` ile aynı iş bölümü: **karar SQL'de, gönderim burada.**
+
+## Kurulum
+
+### 1. Önce SQL
+
+`supabase/panel-icin/0093_bildirimler_kisa.sql` panelde çalıştırılmış
+olmalı. Çalıştırılmadan fonksiyon yüklenirse bir şey bozulmaz, yalnız
+"kuyruk yok" der.
+
+### 2. Fonksiyonu yükleyin
+
+Supabase panelinde **Edge Functions → Deploy a new function**:
+
+1. Fonksiyon adı: **`push-gonder`** (tire ile, birebir böyle)
+2. `index.ts` içeriğini yapıştırın — dosya bu klasörde
+3. Deploy
+
+### 3. Ortam değişkenleri
+
+Edge Functions → **Secrets** bölümüne üç satır:
+
+| Ad | Değer |
+|---|---|
+| `VAPID_PUBLIC` | açık anahtar (gizli değil, uygulamada da duruyor) |
+| `VAPID_PRIVATE` | **gizli anahtar — yalnız burada** |
+| `PUSH_TETIK_ANAHTARI` | zamanlanmış süpürmenin kullanacağı parola |
+
+`SUPABASE_URL` ve `SUPABASE_SERVICE_ROLE_KEY` Supabase tarafından
+otomatik sağlanır; elle eklemeyin.
+
+**Gizli anahtar depoya girmez.** Bu depo herkese açık; anahtar yalnız
+panelin Secrets bölümünde durmalı.
+
+## Kim çağırabilir
+
+İki meşru yol var; ikisi de `index.ts`in başında gerekçesiyle yazılı:
+
+- `x-sekiz-anahtar` başlığı → zamanlanmış süpürme
+- gövdede öğretmenin oturum jetonu → ödev yayınlandıktan hemen sonra
+  tarayıcının dürtmesi
+
+Dürtme reddedilse bile bildirim kaybolmaz: kuyruk veritabanında durur ve
+süpürme gönderir.
+
+## Dürüst sınır
+
+Bildirimin cihaza DÜŞTÜĞÜ ancak gerçek bir telefonda görülebilir.
+Buradaki ölçüm gönderim akışını kapsar, teslimi değil.
