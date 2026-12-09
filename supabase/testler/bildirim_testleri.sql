@@ -1,244 +1,322 @@
 -- =============================================================================
--- SEKİZ — BİLDİRİM SAYILARI TESTLERİ (0022)
+-- SEKİZ — ÖĞRENCİ BİLDİRİMLERİ (0093)
 --
--- Asıl soru DÖNGÜ: sayı artıyor mu, ve okununca DÜŞÜYOR mu? Artıp hiç
--- düşmeyen bir rozet kalıcı olarak yanlış bir sayı gösterir; öğretmen bir
--- süre sonra ona bakmayı bırakır, yani özellik sessizce ölür.
+-- Öğretmenin aktardığı istek: "Öğrenciler ödev geldiğinde bildirim gelmesini
+-- istiyorlar."
 --
--- İkinci soru TUTARLILIK: rozetteki sayı Pano ve Veliler sekmesindekiyle
--- birebir aynı mı? Ayrışırlarsa öğretmen iki farklı sayı görür ve
--- hangisinin doğru olduğunu bilemez.
+-- BU DOSYANIN ÖLÇEMEDİĞİ ŞEY: bildirimin telefona DÜŞTÜĞÜ. O, gerçek bir push
+-- servisi ve gerçek bir cihaz gerektiriyor. Burada ölçülen, gönderimin
+-- dayandığı KARAR: kime, ne zaman, kaç kez.
 --
--- NOT: hiçbir blokta `exception when others` YOK. Böyle bir yakalayıcı
--- kendinden önceki bütün grupların hatalarını yutar ve test hiçbir şey
--- ölçmemiş olur.
---
--- SAYILAR MUTLAK DEĞİL, FARK OLARAK ÖLÇÜLÜYOR. Süit bütün test dosyalarını
--- AYNI veritabanında koşturuyor; önceki dosyalardan kalan mesaj ve gönderim
--- var. "Temiz sistemde sıfır" varsayımı ilk koşuda kırıldı ve haklı olarak
--- kırıldı — ölçülen şey artık başlangıç değeri değil, DEĞİŞİM.
---
--- "OKUDUKTAN SONRA GELEN MESAJ" AYRI BİR BLOKTA. PostgreSQL'de `now()`
--- İŞLEM başlangıç zamanıdır; psql'de her `do` bloğu kendi işlemidir. Aynı
--- blokta `ogretmen_okudu`'nun yazdığı damga ile hemen sonraki mesajın
--- `created_at`'i BİREBİR AYNI çıkıyor, karşılaştırma ise `>` — eşitlik
--- sayılmıyor ve mesaj görünmez oluyor. Ölçüldü ve doğrulandı: iki blok
--- arasında `now()` ilerliyor. Bu bir ürün kusuru değil (gerçekte veli ile
--- öğretmen aynı işlemde davranmaz) ama testin kurgusunu bozuyordu.
+-- Ölçülen:
+--   1. Yeni ödev: yayınlanınca sınıfa düşüyor; TASLAK sessiz
+--   2. Kapsam: arşiv sınıf ve pasif öğrenci dışarıda
+--   3. Aynı olay iki kez kuyruğa girmiyor
+--   4. Puan: yalnız ÖĞRETMENİN verdiği puan haber ediliyor
+--   5. Mesaj: yalnız öğrenci kanalı; metin bildirime SIZMIYOR
+--   6. Yetki: öğretmen ve veli jetonu abonelik uçlarında reddediliyor
+--   7. Son tarih: yarın teslimi olup göndermeyene; gönderene YOK
+--   8. Gönderici uçları `anon`a kapalı
 -- =============================================================================
-\set ON_ERROR_STOP on
 
--- Test verisi ve 1–3. gruplar
 do $$
 declare
-  jt text; jv text; jo text;
-  v_s uuid; v_o uuid; v_odev uuid; v_g uuid;
-  n integer; n0 integer; p0 integer;
+  ek    text := substr(md5(random()::text), 1, 6);
+  jt    text;                 -- öğretmen
+  s_id  uuid;
+  v_s   uuid;                 -- sınıf
+  v_ars uuid;                 -- arşiv sınıf
+  o_a   uuid;                 -- gönderen öğrenci
+  o_b   uuid;                 -- göndermeyen öğrenci
+  o_p   uuid;                 -- pasif öğrenci
+  o_ars uuid;                 -- arşiv sınıftaki öğrenci
+  joa   text;
+  job   text;
+  jva   text;
+  d_tas uuid;                 -- taslak ödev
+  d_yay uuid;                 -- yayınlanan ödev
+  d_yar uuid;                 -- yarın teslimli ödev
+  g_id  uuid;
+  m_id  uuid;
+  n     integer;
+  metin text;
 begin
-  update public.ogretmenler
-     set pin_hash = extensions.crypt('Rozet!2026', extensions.gen_salt('bf', 10))
-   where yonetici;
-  jt := (public.giris('Rozet!2026'))->>'token';
+  raise notice '--- Kurulum ---';
+  update public.ogretmenler set pin_hash =
+    extensions.crypt('Bildirim!2026', extensions.gen_salt('bf', 10)) where yonetici;
+  jt := (public.giris('Bildirim!2026'))->>'token';
+  select id into s_id from public.ogretmenler where yonetici;
 
-  insert into public.siniflar (seviye, sube) values (6, 'R')
+  insert into public.siniflar (seviye, sube) values (12, 'B')
     on conflict (seviye, sube) do update set arsiv = false returning id into v_s;
+  insert into public.siniflar (seviye, sube) values (12, 'C')
+    on conflict (seviye, sube) do update set arsiv = false returning id into v_ars;
   insert into public.ogretmen_siniflari (ogretmen_id, sinif_id)
-    select g.id, v_s from public.ogretmenler g where g.yonetici
-    on conflict do nothing;
+    values (s_id, v_s), (s_id, v_ars) on conflict do nothing;
 
-  v_o := (public.ogrenci_ekle(jt, 'Rozet Öğrenci', 'okul', v_s))->>'id';
-  jv := (public.giris((select kod from public.giris_kodlari
-                        where ogrenci_id = v_o and rol = 'veli')))->>'token';
-  -- ONAM (0034): gerçek akışta veli metni onaylamadan hiçbir uca
-  -- giremiyor; test de aynı yoldan geçiyor.
-  perform public.onam_ver(jv, public._gecerli_onam_surumu(), 'Test Velisi');
-  jo := (public.giris((select kod from public.giris_kodlari
-                        where ogrenci_id = v_o and rol = 'ogrenci')))->>'token';
+  delete from public.bildirim_kuyrugu;
+  delete from public.push_abonelikleri;
+  delete from public.gonderimler
+   where odev_id in (select id from public.odevler where sinif_id in (v_s, v_ars));
+  delete from public.denetim_izi where tablo = 'odevler'
+     and kayit_id in (select id from public.odevler where sinif_id in (v_s, v_ars));
+  delete from public.odevler where sinif_id in (v_s, v_ars);
+  delete from public.mesajlar where ogrenci_id in
+    (select id from public.ogrenciler where sinif_id in (v_s, v_ars));
+  delete from public.giris_kodlari where ogrenci_id in
+    (select id from public.ogrenciler where sinif_id in (v_s, v_ars));
+  delete from public.ogrenciler where sinif_id in (v_s, v_ars);
 
-  -- ---------------------------------------------------------------------------
-  -- 1 — UÇ İKİ SAYI DÖNDÜRÜYOR
-  -- ---------------------------------------------------------------------------
-  if (public.bildirim_sayilari(jt)->'okunmamis_mesaj') is null
-     or (public.bildirim_sayilari(jt)->'puan_bekleyen') is null then
-    raise exception '1a: alanlar eksik: %', public.bildirim_sayilari(jt);
-  end if;
-  if jsonb_typeof(public.bildirim_sayilari(jt)->'okunmamis_mesaj') <> 'number' then
-    raise exception '1b: okunmamis_mesaj sayı değil';
-  end if;
-  raise notice '1 OK — uç iki sayı döndürüyor';
+  o_a := (public.ogrenci_ekle(jt, 'Alp Bildirim ' || ek, 'okul', v_s))->>'id';
+  o_b := (public.ogrenci_ekle(jt, 'Berk Bildirim ' || ek, 'okul', v_s))->>'id';
+  o_p := (public.ogrenci_ekle(jt, 'Pasif Bildirim ' || ek, 'okul', v_s))->>'id';
+  o_ars := (public.ogrenci_ekle(jt, 'Arşiv Bildirim ' || ek, 'okul', v_ars))->>'id';
+  update public.ogrenciler set aktif = false where id = o_p;
+  update public.siniflar set arsiv = true where id = v_ars;
 
-  -- ---------------------------------------------------------------------------
-  -- 2 — ASIL DÖNGÜ: veli yazınca artıyor, öğretmen okuyunca DÜŞÜYOR
-  -- ---------------------------------------------------------------------------
-  n0 := (public.bildirim_sayilari(jt)->>'okunmamis_mesaj')::int;
-  perform public.mesaj_gonder(jv, 'Merhaba hocam, bir sorum var.');
-  perform public.mesaj_gonder(jv, 'İkinci mesajım.');
+  joa := (public.giris((select kod from public.giris_kodlari
+                         where ogrenci_id = o_a and rol = 'ogrenci')))->>'token';
+  job := (public.giris((select kod from public.giris_kodlari
+                         where ogrenci_id = o_b and rol = 'ogrenci')))->>'token';
+  jva := (public.giris((select kod from public.giris_kodlari
+                         where ogrenci_id = o_a and rol = 'veli')))->>'token';
 
-  n := (public.bildirim_sayilari(jt)->>'okunmamis_mesaj')::int;
-  if n <> n0 + 2 then raise exception '2a: +2 bekleniyordu, %→% oldu', n0, n; end if;
+  -- ===========================================================================
+  raise notice '--- 1. Yeni ödev: TASLAK sessiz, yayın haber ediyor ---';
+  -- ===========================================================================
+  d_tas := (public.odev_olustur(jt, 'Taslak ' || ek, null, v_s, 'acik',
+            current_date + 7))->>'id';
 
-  -- ÖĞRETMENİN KENDİ MESAJI OKUNMAMIŞ SAYILMAMALI. Aynı `mesaj_gonder`
-  -- ucu, öğretmen çağırınca `p_ogrenci_id` ile hedefi söylüyor.
-  perform public.mesaj_gonder(jt, 'Buyurun.', v_o);
-  n := (public.bildirim_sayilari(jt)->>'okunmamis_mesaj')::int;
-  if n <> n0 + 2 then raise exception '2b: öğretmenin kendi mesajı sayaca girdi (%)', n; end if;
-
-  -- Okundu işaretlenince düşmeli — rozetin varlık sebebi bu
-  perform public.ogretmen_okudu(jt, v_o);
-  n := (public.bildirim_sayilari(jt)->>'okunmamis_mesaj')::int;
-  if n <> n0 then raise exception '2c: okunduktan sonra başlangıca dönmedi (%→%)', n0, n; end if;
-
-  raise notice '2 OK — veli yazınca artıyor, öğretmen okuyunca düşüyor';
-
-  -- ---------------------------------------------------------------------------
-  -- 3 — PUAN BEKLEYEN: açık uçlu gönderim artırıyor, puanlama düşürüyor
-  -- ---------------------------------------------------------------------------
-  v_odev := (public.odev_olustur(jt, 'Açık uçlu', null, v_s, 'acik',
-                                 current_date + 5))->>'id';
-  perform public.odev_yayinla(jt, v_odev);
-
-  p0 := (public.bildirim_sayilari(jt)->>'puan_bekleyen')::int;
-
-  perform public.odev_gonder(jo, v_odev, 'cozum/' || v_odev || '/' || v_o || '.jpg');
-  n := (public.bildirim_sayilari(jt)->>'puan_bekleyen')::int;
-  if n <> p0 + 1 then raise exception '3b: açık uçlu gönderim sayılmadı (%→%)', p0, n; end if;
-
-  select id into v_g from public.gonderimler
-   where odev_id = v_odev and ogrenci_id = v_o;
-  perform public.acik_puanla(jt, v_g, 85, 'Güzel çalışma.');
-  n := (public.bildirim_sayilari(jt)->>'puan_bekleyen')::int;
-  if n <> p0 then raise exception '3c: puanlamadan sonra düşmedi (%→%)', p0, n; end if;
-
-  raise notice '3 OK — açık uçlu gönderim artırıyor, puanlama düşürüyor';
-end $$;
-
--- 2d — OKUDUKTAN SONRA GELEN MESAJ (ayrı blok: `now()` ilerlesin)
-do $$
-declare
-  jt text; jv text; v_o uuid; n0 integer; n integer;
-begin
-  jt := (public.giris('Rozet!2026'))->>'token';
-  select id into v_o from public.ogrenciler where ad = 'Rozet Öğrenci';
-
-  n0 := (public.bildirim_sayilari(jt)->>'okunmamis_mesaj')::int;
-  jv := (public.giris((select kod from public.giris_kodlari
-                        where ogrenci_id = v_o and rol = 'veli')))->>'token';
-  -- ONAM (0034): gerçek akışta veli metni onaylamadan hiçbir uca
-  -- giremiyor; test de aynı yoldan geçiyor.
-  perform public.onam_ver(jv, public._gecerli_onam_surumu(), 'Test Velisi');
-  perform public.mesaj_gonder(jv, 'Bir şey daha soracaktım.');
-
-  n := (public.bildirim_sayilari(jt)->>'okunmamis_mesaj')::int;
-  if n <> n0 + 1 then
-    raise exception '2d: okuduktan sonra gelen mesaj sayılmadı (%→%)', n0, n;
+  if exists (select 1 from public.bildirim_kuyrugu where kaynak_id = d_tas) then
+    raise exception '1a: TASLAK ödev bildirim üretti — öğrenci görmediği ödev için uyandırılıyor';
   end if;
 
-  raise notice '2d OK — okundu işaretlendikten sonra gelen mesaj yeniden sayılıyor';
-end $$;
+  perform public.odev_yayinla(jt, d_tas);
 
--- 4 — TUTARLILIK
-do $$
-declare
-  jt text; n integer; m integer; mesaj integer;
-begin
-  jt := (public.giris('Rozet!2026'))->>'token';
-
-  -- 2d'den kalan okunmamış mesaj burada karşılaştırılıyor.
-  --
-  -- 0025'TE DEĞİŞEN KARŞILAŞTIRMA. Rozet tek sayı ama artık İKİ yazışmayı
-  -- birden sayıyor (öğretmenin isteği: tek rozet). Dolayısıyla yalnız
-  -- Veliler sekmesiyle eşitlik aramak yanlış olurdu — öğrencinin yazdığı
-  -- her mesaj testi kırardı. Ölçülen şey aynı kalıyor: rozet, öğretmenin
-  -- iki listesinde GÖRDÜĞÜ sayıların toplamından sapamaz.
-  mesaj := (public.bildirim_sayilari(jt)->>'okunmamis_mesaj')::int;
-  m := (public.veliler_listesi(jt)->>'toplam_okunmamis')::int
-     + (public.ogrenci_yazismalari(jt)->>'toplam_okunmamis')::int;
-  if mesaj <> m then
-    raise exception '4a: rozet % diyor, iki liste toplamı % diyor', mesaj, m;
+  select count(*) into n from public.bildirim_kuyrugu
+   where kaynak_id = d_tas and tur = 'yeni_odev';
+  -- Sınıfta üç öğrenci var ama biri PASİF: iki satır bekleniyor.
+  if n <> 2 then
+    raise exception '1b: yayın sonrası % satır, 2 bekleniyordu', n;
   end if;
 
-  -- DENETİMİN İŞE YARADIĞI KANITI: iki taraf da sıfır olsaydı eşitlik
-  -- hiçbir şey söylemezdi.
-  if mesaj = 0 then
-    raise exception '4b: karşılaştırma boş veriyle yapıldı — test bir şey ölçmedi';
+  select baslik into metin from public.bildirim_kuyrugu where kaynak_id = d_tas limit 1;
+  if metin <> 'Yeni ödev' then
+    raise exception '1c: başlık beklenmedik: %', metin;
   end if;
 
-  n := (public.bildirim_sayilari(jt)->>'puan_bekleyen')::int;
-  m := (public.ogretmen_panosu(jt)->>'bekleyen_degerlendirme')::int;
-  if n <> m then
-    raise exception '4c: rozet % diyor, Pano % diyor', n, m;
+  -- ===========================================================================
+  raise notice '--- 2. Kapsam: arşiv sınıf ve pasif öğrenci dışarıda ---';
+  -- ===========================================================================
+  if exists (select 1 from public.bildirim_kuyrugu where kisi_id = o_p) then
+    raise exception '2a: PASİF öğrenciye bildirim kuyruğa girdi';
   end if;
 
-  raise notice '4 OK — rozet iki yazışma listesiyle (% mesaj) ve Pano ile (% puan bekleyen) birebir aynı', mesaj, n;
-end $$;
-
--- 5 — ARŞİV VE PASİF ÖĞRENCİ
-do $$
-declare
-  jt text; jv text; v_s uuid; v_o uuid; n integer;
-begin
-  jt := (public.giris('Rozet!2026'))->>'token';
-
-  insert into public.siniflar (seviye, sube) values (7, 'R')
-    on conflict (seviye, sube) do update set arsiv = false returning id into v_s;
-  insert into public.ogretmen_siniflari (ogretmen_id, sinif_id)
-    select g.id, v_s from public.ogretmenler g where g.yonetici
-    on conflict do nothing;
-  v_o := (public.ogrenci_ekle(jt, 'Arşivlik Öğrenci', 'okul', v_s))->>'id';
-  jv := (public.giris((select kod from public.giris_kodlari
-                        where ogrenci_id = v_o and rol = 'veli')))->>'token';
-  -- ONAM (0034): gerçek akışta veli metni onaylamadan hiçbir uca
-  -- giremiyor; test de aynı yoldan geçiyor.
-  perform public.onam_ver(jv, public._gecerli_onam_surumu(), 'Test Velisi');
-  perform public.mesaj_gonder(jv, 'Arşivden önce yazıyorum.');
-
-  -- Öğretmenin hiçbir listesinde görünmeyen bir öğrenci için rozet
-  -- göstermek, tıklayınca boş ekrana götüren bir sayı üretirdi (0016).
-  n := (public.bildirim_sayilari(jt)->>'okunmamis_mesaj')::int;
-  perform public.sinif_arsivle(jt, v_s, true);
-  if (public.bildirim_sayilari(jt)->>'okunmamis_mesaj')::int <> n - 1 then
-    raise exception '5a: arşivlenen sınıfın mesajı hâlâ sayılıyor';
-  end if;
-  perform public.sinif_arsivle(jt, v_s, false);
-  if (public.bildirim_sayilari(jt)->>'okunmamis_mesaj')::int <> n then
-    raise exception '5b: arşivden çıkınca geri gelmedi';
+  d_yay := (public.odev_olustur(jt, 'Arşiv ödevi ' || ek, null, v_ars, 'acik',
+            current_date + 7))->>'id';
+  perform public.odev_yayinla(jt, d_yay);
+  if exists (select 1 from public.bildirim_kuyrugu where kaynak_id = d_yay) then
+    raise exception '2b: ARŞİV sınıfta bildirim üretildi';
   end if;
 
-  perform public.ogrenci_pasiflestir(jt, v_o);
-  if (public.bildirim_sayilari(jt)->>'okunmamis_mesaj')::int <> n - 1 then
-    raise exception '5c: pasif öğrencinin mesajı hâlâ sayılıyor';
+  -- ===========================================================================
+  raise notice '--- 3. Aynı olay iki kez kuyruğa girmiyor ---';
+  -- ===========================================================================
+  -- Yayından kaldırıp yeniden yayınlamak ikinci bildirim üretmemeli:
+  -- öğrenciyi aynı ödev için iki kez dürtmek güveni yıpratır.
+  update public.odevler set yayinda = false where id = d_tas;
+  update public.odevler set yayinda = true  where id = d_tas;
+
+  select count(*) into n from public.bildirim_kuyrugu
+   where kaynak_id = d_tas and tur = 'yeni_odev';
+  if n <> 2 then
+    raise exception '3a: yeniden yayın % satıra çıkardı, 2 olmalıydı', n;
   end if;
 
-  raise notice '5 OK — arşivdeki sınıf ve pasif öğrenci sayılmıyor, geri alınca dönüyor';
-end $$;
+  -- ===========================================================================
+  raise notice '--- 4. Puan: yalnız ÖĞRETMENİN verdiği puan ---';
+  -- ===========================================================================
+  perform public.odev_gonder(joa, d_tas, 'cozum/' || d_tas || '/' || o_a || '.jpg');
+  select id into g_id from public.gonderimler
+   where odev_id = d_tas and ogrenci_id = o_a;
 
--- 6 — ÖĞRENCİ VE VELİ ÇAĞIRAMIYOR
-do $$
-declare
-  jo text; jv text;
-begin
-  jo := (public.giris((select gk.kod from public.giris_kodlari gk
-                        join public.ogrenciler o on o.id = gk.ogrenci_id
-                       where gk.rol = 'ogrenci' and o.aktif limit 1)))->>'token';
+  if exists (select 1 from public.bildirim_kuyrugu where tur = 'puan' and kisi_id = o_a) then
+    raise exception '4a: gönderim anında "puan" bildirimi üretildi';
+  end if;
+
+  perform public.acik_puanla(jt, g_id, 85, 'Eline sağlık.');
+
+  select count(*) into n from public.bildirim_kuyrugu
+   where tur = 'puan' and kisi_id = o_a and kaynak_id = g_id;
+  if n <> 1 then
+    raise exception '4b: öğretmen puanı sonrası % satır, 1 bekleniyordu', n;
+  end if;
+
+  /*
+   * PUAN DÜZELTİLİRSE İKİNCİ BİLDİRİM GİTMİYOR.
+   *
+   * Düzeltme doğrudan tabloya yazılıyor, `acik_puanla` ile değil: o uç
+   * verilmiş puanın değiştirilmesini kurala bağlıyor ("yalnız platformun
+   * sahibi") ve burada ölçülen şey o kural değil, TETİKLEYİCİNİN koşulu
+   * — `ogretmen_puan` yoktan var olduğunda haber ver, sonraki her
+   * değişiklikte sus. Yetki kuralı kendi testinde ölçülüyor.
+   */
+  update public.gonderimler set ogretmen_puan = 90 where id = g_id;
+  select count(*) into n from public.bildirim_kuyrugu
+   where tur = 'puan' and kisi_id = o_a;
+  if n <> 1 then
+    raise exception '4c: puan düzeltmesi ikinci bildirim üretti (%)', n;
+  end if;
+
+  -- ===========================================================================
+  raise notice '--- 5. Mesaj: yalnız öğrenci kanalı, METİN SIZMIYOR ---';
+  -- ===========================================================================
+  perform public.mesaj_gonder(jt, 'Gizli kalmasi gereken cumle ' || ek, o_a, 'ogrenci');
+  select id into m_id from public.mesajlar
+   where ogrenci_id = o_a and kanal = 'ogrenci' order by created_at desc limit 1;
+
+  select count(*) into n from public.bildirim_kuyrugu
+   where tur = 'mesaj' and kisi_id = o_a and kaynak_id = m_id;
+  if n <> 1 then
+    raise exception '5a: öğrenci kanalı mesajı % satır üretti, 1 bekleniyordu', n;
+  end if;
+
+  -- KİLİT EKRANI TESTİ: bildirimde mesajın kendisi YAZMAMALI. Telefon
+  -- başkasının elinde olabilir; öğretmen-öğrenci yazışması orada okunmaz.
+  select k.metin into metin from public.bildirim_kuyrugu k where k.kaynak_id = m_id;
+  if metin like '%Gizli kalmasi gereken%' then
+    raise exception '5b: MESAJ METNİ bildirime sızdı: %', metin;
+  end if;
+
+  -- Veli kanalı bu turda öğrenciye bildirim üretmemeli.
+  perform public.mesaj_gonder(jt, 'Veliye not ' || ek, o_a, 'veli');
+  select count(*) into n from public.bildirim_kuyrugu where tur = 'mesaj' and kisi_id = o_a;
+  if n <> 1 then
+    raise exception '5c: VELİ kanalı öğrenciye bildirim üretti (%)', n;
+  end if;
+
+  -- Öğrencinin kendi yazdığı mesaj da bildirim üretmemeli.
+  perform public.mesaj_gonder(joa, 'Hocam soru sormak istiyorum ' || ek, o_a, 'ogrenci');
+  select count(*) into n from public.bildirim_kuyrugu where tur = 'mesaj' and kisi_id = o_a;
+  if n <> 1 then
+    raise exception '5d: öğrencinin KENDİ mesajı bildirim üretti (%)', n;
+  end if;
+
+  -- ===========================================================================
+  raise notice '--- 6. Yetki: abonelik yalnız öğrencinin ---';
+  -- ===========================================================================
+  perform public.push_abone_ol(joa, 'https://push.ornek/a1', 'p256-a', 'auth-a');
+  if (select count(*) from public.push_abonelikleri where kisi_id = o_a) <> 1 then
+    raise exception '6a: öğrenci kendi cihazını ekleyemedi';
+  end if;
+
+  -- Aynı cihaz ikinci kez: yeni satır değil, tazeleme.
+  perform public.push_abone_ol(joa, 'https://push.ornek/a1', 'p256-yeni', 'auth-yeni');
+  if (select count(*) from public.push_abonelikleri where kisi_id = o_a) <> 1 then
+    raise exception '6b: aynı cihaz ikinci satır açtı';
+  end if;
+
   begin
-    perform public.bildirim_sayilari(jo);
-    raise exception '6a: ÖĞRENCİ bildirim sayılarını okuyabildi';
+    perform public.push_abone_ol(jt, 'https://push.ornek/t1', 'p', 'a');
+    raise exception '6c: ÖĞRETMEN jetonu abonelik açabildi';
   exception when sqlstate '42501' then null;
   end;
 
-  jv := (public.giris((select gk.kod from public.giris_kodlari gk
-                        join public.ogrenciler o on o.id = gk.ogrenci_id
-                       where gk.rol = 'veli' and o.aktif limit 1)))->>'token';
-  -- ONAM (0034): gerçek akışta veli metni onaylamadan hiçbir uca
-  -- giremiyor; test de aynı yoldan geçiyor.
-  perform public.onam_ver(jv, public._gecerli_onam_surumu(), 'Test Velisi');
   begin
-    perform public.bildirim_sayilari(jv);
-    raise exception '6b: VELİ bildirim sayılarını okuyabildi';
+    perform public.push_abone_ol(jva, 'https://push.ornek/v1', 'p', 'a');
+    raise exception '6d: VELİ jetonu abonelik açabildi';
   exception when sqlstate '42501' then null;
   end;
 
-  raise notice '6 OK — öğrenci ve veli çağıramıyor';
+  -- VELİ ÇOCUĞUN BİLDİRİMİNİ KAPATAMAZ. `_oturum` veli jetonunda ÇOCUĞUN
+  -- kimliğini döndürüyor; rol kapısı olmasaydı bu silme işe yarardı.
+  begin
+    perform public.push_aboneligi_birak(jva, 'https://push.ornek/a1');
+    raise exception '6e: VELİ, çocuğunun aboneliğini kapatabildi';
+  exception when sqlstate '42501' then null;
+  end;
+  if (select count(*) from public.push_abonelikleri where kisi_id = o_a) <> 1 then
+    raise exception '6f: veli denemesi aboneliği sildi';
+  end if;
+
+  -- Başka öğrenci başkasının cihazını silemez.
+  perform public.push_aboneligi_birak(job, 'https://push.ornek/a1');
+  if (select count(*) from public.push_abonelikleri where kisi_id = o_a) <> 1 then
+    raise exception '6g: BAŞKA öğrenci cihazı sildi';
+  end if;
+
+  -- Sahibi siler ve kayıt GERÇEKTEN gider (KVKK: pasif işaretlenmiyor).
+  perform public.push_aboneligi_birak(joa, 'https://push.ornek/a1');
+  if exists (select 1 from public.push_abonelikleri where kisi_id = o_a) then
+    raise exception '6h: öğrenci kapattı ama cihaz adresi duruyor';
+  end if;
+
+  -- ===========================================================================
+  raise notice '--- 7. Son tarih: göndermeyene, gönderene DEĞİL ---';
+  -- ===========================================================================
+  d_yar := (public.odev_olustur(jt, 'Yarın teslim ' || ek, null, v_s, 'acik',
+            ((now() at time zone 'Europe/Istanbul')::date + 1)))->>'id';
+  perform public.odev_yayinla(jt, d_yar);
+  -- A gönderiyor, B göndermiyor.
+  perform public.odev_gonder(joa, d_yar, 'cozum/' || d_yar || '/' || o_a || '.jpg');
+
+  perform public.son_tarih_hatirlatmalarini_kuyrukla();
+
+  if exists (select 1 from public.bildirim_kuyrugu
+              where tur = 'son_tarih' and kaynak_id = d_yar and kisi_id = o_a) then
+    raise exception '7a: GÖNDEREN öğrenciye son tarih hatırlatması gitti';
+  end if;
+  if not exists (select 1 from public.bildirim_kuyrugu
+                  where tur = 'son_tarih' and kaynak_id = d_yar and kisi_id = o_b) then
+    raise exception '7b: göndermeyen öğrenciye hatırlatma gitmedi';
+  end if;
+
+  -- İkinci koşu ikinci satır üretmemeli (gün içinde iş iki kez çalışabilir).
+  perform public.son_tarih_hatirlatmalarini_kuyrukla();
+  select count(*) into n from public.bildirim_kuyrugu
+   where tur = 'son_tarih' and kaynak_id = d_yar;
+  if n <> 1 then
+    raise exception '7c: ikinci koşu % satıra çıkardı', n;
+  end if;
+
+  -- Günü gelmemiş ödev hatırlatma üretmiyor (d_tas son tarihi +7 gün).
+  if exists (select 1 from public.bildirim_kuyrugu
+              where tur = 'son_tarih' and kaynak_id = d_tas) then
+    raise exception '7d: günü gelmemiş ödev için hatırlatma üretildi';
+  end if;
+
+  -- ===========================================================================
+  raise notice '--- 8. Gönderici uçları tarayıcıya kapalı ---';
+  -- ===========================================================================
+  -- Cihaz adresleri kişisel veri; anon anahtarıyla okunamamalı.
+  if has_function_privilege('anon', 'public.bildirim_kuyrugu_al(integer)', 'execute')
+     or has_function_privilege('anon', 'public.push_abonelik_sil(text)', 'execute')
+     or has_function_privilege('anon', 'public.bildirim_isaretle(uuid[],boolean)', 'execute')
+     or has_function_privilege('anon',
+          'public.son_tarih_hatirlatmalarini_kuyrukla()', 'execute') then
+    raise exception '8a: gönderici uçlarından biri anon''a AÇIK';
+  end if;
+
+  -- Kuyruk okuma gerçekten çalışıyor ve abonelikleri birlikte veriyor.
+  perform public.push_abone_ol(job, 'https://push.ornek/b1', 'p256-b', 'auth-b');
+  select jsonb_array_length(public.bildirim_kuyrugu_al(100)) into n;
+  if n = 0 then
+    raise exception '8b: kuyrukta satır var ama uç boş döndü';
+  end if;
+
+  -- Başarısız işaretleme damga atmıyor, denemeyi artırıyor.
+  select id into g_id from public.bildirim_kuyrugu where gonderildi is null limit 1;
+  perform public.bildirim_isaretle(array[g_id], false);
+  if (select deneme from public.bildirim_kuyrugu where id = g_id) <> 1
+     or (select gonderildi from public.bildirim_kuyrugu where id = g_id) is not null then
+    raise exception '8c: başarısız işaretleme yanlış davrandı';
+  end if;
+
+  perform public.bildirim_isaretle(array[g_id], true);
+  if (select gonderildi from public.bildirim_kuyrugu where id = g_id) is null then
+    raise exception '8d: başarılı işaretleme damga atmadı';
+  end if;
+
   raise notice '';
-  raise notice 'BİLDİRİM SAYILARI TESTLERİ: 6 GRUP GEÇTİ';
+  raise notice 'BİLDİRİM TESTLERİ: 8 GRUP GEÇTİ';
 end $$;

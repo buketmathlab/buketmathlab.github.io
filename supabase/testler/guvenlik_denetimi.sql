@@ -153,6 +153,24 @@ begin
                -- ölçülmeye devam ediyor. Müdürün ve onamsız velinin
                -- reddedildiği `anket_testleri.sql` 4. grupta ayrıca ölçülüyor.
                'anket_durumu', 'anket_yanitla',
+               -- 0093: bildirim abonelikleri ÖĞRENCİNİN KENDİ uçları —
+               -- öğrenci kendi cihazını ekliyor ve kaldırıyor. Bu liste
+               -- argümanları null gönderdiği için `push_abone_ol` 22023
+               -- ("abonelik bilgisi eksik") dönüyor; muafiyet o yüzden
+               -- gerekli.
+               --
+               -- MUAFİYET "KAPI AÇILDI" DEMEK DEĞİL. Daha dar kurallar
+               -- `bildirim_testleri.sql` 5. grupta ölçülüyor: ÖĞRETMEN ve
+               -- VELİ jetonu ikisinde de 42501 ile reddediliyor (veli
+               -- jetonunda `_oturum` ÇOCUĞUN kimliğini döndürdüğü için
+               -- bu kapı olmadan veli, çocuğunun bildirimini
+               -- kapatabiliyordu — bu denetim tam onu yakaladı).
+               --
+               -- Muafiyet DAR: göndericinin uçları (`bildirim_kuyrugu_al`,
+               -- `bildirim_isaretle`, `push_abonelik_sil`) listede YOK,
+               -- çünkü onlar `anon`a hiç açık değil; cihaz adresleri
+               -- tarayıcıdan okunamaz.
+               'push_abone_ol', 'push_aboneligi_birak',
                -- rol şartı taşımayan üçlü (1c ayrıca sayıyor)
                'giris', 'cikis', 'pin_ayarla'
              )
