@@ -140,6 +140,10 @@ Deno.serve(async (istek) => {
     // 0097: servis işçisi BENZERSİZ ETİKET kurabilsin diye.
     tur: string;
     kaynak: string;
+    // 0098: o kişinin görülmemiş haber sayısı — rozete yazılacak sayı.
+    // Servis işçisi bunu KENDİ hesaplayamaz: `getNotifications()` yalnız
+    // ekranda duranı sayıyor, "okunmamış"ı bilen tek yer sunucu.
+    rozet: number;
     abonelikler: Array<{ endpoint: string; p256dh: string; auth: string }>;
   }>;
 
@@ -171,6 +175,7 @@ Deno.serve(async (istek) => {
       yol: s.yol,
       tur: s.tur,
       kaynak: s.kaynak,
+      rozet: s.rozet,
     });
     let enAzBiri = false;
 

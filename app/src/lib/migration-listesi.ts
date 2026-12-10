@@ -105,4 +105,5 @@ export const MIGRATION_LISTESI: readonly MigrationKaydi[] = [
   { no: '0095', dosya: '0095_veli_bildirimi.sql' },
   { no: '0096', dosya: '0096_ogretmen_bildirimi.sql' },
   { no: '0097', dosya: '0097_bildirim_duzeltme.sql' },
+  { no: '0098', dosya: '0098_rozet.sql' },
 ];

@@ -6,6 +6,7 @@ import { SekmeCubugu, type SekmeTanim } from '@/components/layout/SekmeCubugu';
 import { SEKME_IKON } from '@/components/layout/sekme-ikonlari';
 import { useKendiOzet } from '@/hooks/useKendiOzet';
 import { useOturum } from '@/hooks/oturum-baglam';
+import { useRozet } from '@/hooks/useRozet';
 
 /**
  * Öğrenci kabuğu.
@@ -25,6 +26,8 @@ export function OgrenciKabuk() {
   const { oturum, cikisYap } = useOturum();
   const ogrenci = oturum?.ogrenci;
   const ozet = useKendiOzet('ogrenci_odevleri');
+  // Uygulama ekranda: ana ekran rozeti sıfırlanıyor (0098).
+  useRozet();
 
   const sekmeler: SekmeTanim[] = [
     {

@@ -9,6 +9,7 @@ import { VekaletSeridi } from '@/components/layout/VekaletSeridi';
 import { useBenKimim } from '@/hooks/useBenKimim';
 import { useBildirimler } from '@/hooks/useBildirimler';
 import { useOturum } from '@/hooks/oturum-baglam';
+import { useRozet } from '@/hooks/useRozet';
 import { cn } from '@/lib/cn';
 
 /**
@@ -25,6 +26,8 @@ export function Kabuk() {
   const { cikisYap } = useOturum();
   const bildirim = useBildirimler();
   const { ben } = useBenKimim();
+  // Uygulama ekranda: ana ekran rozeti sıfırlanıyor (0098).
+  useRozet();
 
   const sekmeler: SekmeTanim[] = [
     {

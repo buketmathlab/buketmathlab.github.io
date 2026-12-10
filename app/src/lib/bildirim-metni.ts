@@ -124,6 +124,39 @@ export const BILDIRIM_IZIN_VERILMEDI: Record<BildirimRolu, string> = {
   ogretmen: 'İzin verilmedi, bu yüzden bildirim açılmadı.',
 };
 
+/* ---------------------------------------------------------------------------
+ * ROZET SINAMASI — YALNIZ ÖĞRETMENDE (0098)
+ *
+ * NEDEN BİR DÜĞMEYE İHTİYAÇ VAR. Ana ekrandaki sayıyı göstermek
+ * kullanıcının iOS Ayarlar'ındaki tercihine bağlı ve WebKit'in kendi
+ * belgesi bunu açıkça yazıyor: kişi bildirim iznini açık bırakıp rozeti
+ * kapatmış olabilir, ve "bu tercihi web uygulamasına hiç açmıyoruz".
+ * Yani kod, rozetin görünüp görünmediğini SORAMIYOR.
+ *
+ * Sorulamayan şey sınanabilir: düğme sayfadan bir rozet yazıyor ve
+ * bakmayı kişiye bırakıyor. Görünüyorsa tercih açık, görünmüyorsa kapalı
+ * — teşhis iki dakikada bitiyor, tahminle değil bakarak.
+ *
+ * NEDEN YALNIZ ÖĞRETMENDE. Öğrencinin ve velinin panosunda bir sınama
+ * düğmesinin işi yok; onlar bir kusur aramıyor. Kart üçünde de duruyor,
+ * bu bölüm yalnız öğretmende çiziliyor.
+ * ------------------------------------------------------------------- */
+
+export const ROZET_SINA = 'Rozeti sına';
+export const ROZET_TEMIZLE = 'Rozeti temizle';
+
+export const ROZET_ACIKLAMA =
+  'Ana ekrandaki uygulama simgesinin üzerinde bildirim sayısı görünmüyorsa '
+  + 'bunu sınayabilirsiniz: aşağıdaki düğmeye basıp ana ekrana çıkın.';
+
+export const ROZET_SINAMA_SONUC =
+  'Şimdi ana ekrana çıkıp SEKİZ simgesine bakın. Üzerinde 1 görüyorsanız rozet '
+  + 'çalışıyor. Görmüyorsanız iPhone’da Ayarlar → Bildirimler → SEKİZ → '
+  + '“Rozetler” kapalı demektir; oradan açabilirsiniz.';
+
+export const ROZET_DESTEKLENMIYOR =
+  'Bu cihaz ana ekran rozetini desteklemiyor. Bildirimin kendisi yine geliyor.';
+
 export function bildirimKurulumAdimlari(rol: BildirimRolu): readonly string[] {
   return KURULUM[rol];
 }

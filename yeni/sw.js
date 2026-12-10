@@ -87,21 +87,53 @@ self.addEventListener('push', (olay) => {
       });
 
       /*
-       * ROZET — SÖZ VERİLMİYOR.
+       * ROZET — 0098'DE YENİDEN YAZILDI. İKİ KUSUR BİRDEN.
        *
-       * Sayı, O ANDA BEKLEYEN bildirim adedinden hesaplanıyor; sunucuya
-       * sormaya gerek yok. Öğretmen okuyup bildirime dokununca
-       * temizleniyor (`notificationclick`).
+       * Önce şöyleydi:
        *
-       * DÜRÜST SINIR: iPhone'da Safari'nin servis işçisinde bu yeteneği
-       * sunup sunmadığı konteynerden ölçülemiyor. Desteklenmiyorsa bu
-       * blok sessizce geçiliyor ve bildirimin kendisi yine görünüyor —
-       * güvenilir kanal o.
+       *     try {
+       *       const bekleyen = await self.registration.getNotifications();
+       *       await self.navigator.setAppBadge(bekleyen.length || 1);
+       *     } catch {}
+       *
+       * (a) SAYI YANLIŞ ŞEYİ SAYIYORDU. `getNotifications()` O ANDA
+       *     EKRANDA DURAN bildirimleri veriyor. Bildirim merkezi
+       *     temizlenince sıfırlanıyor, oysa haber hâlâ okunmamış. Rozetin
+       *     anlamı "kaç okunmamış haberin var" — onu bilen tek yer
+       *     sunucu, ve 0098'den beri yükte geliyor (`rozet`).
+       *
+       * (b) İKİ ÇAĞRI AYNI `try` İÇİNDEYDİ. `getNotifications()` bir
+       *     tarayıcıda hata verirse `setAppBadge` HİÇ ÇAĞRILMIYORDU:
+       *     rozet sessizce düşüyor, sebebi hiçbir yere yazılmıyor.
+       *     Konteynerdeki Chromium o çağrıyı sorunsuz yaptığı için kendi
+       *     ölçümüm bu kusuru GÖREMEZDİ. Artık her çağrı kendi
+       *     korumasında ve sayı bulunamasa bile rozet yazılıyor.
+       *
+       * DÜRÜST SINIR DURUYOR: iPhone'da rozeti göstermek kullanıcının
+       * iOS Ayarlar'ındaki tercihine bağlı ve WebKit o tercihi web'e HİÇ
+       * açmıyor — yani "yazdım ama görünmüyor" hâli buradan ölçülemez.
+       * Desteklenmiyorsa blok sessizce geçiliyor; bildirimin kendisi
+       * yine görünüyor, güvenilir kanal o.
        */
-      if ('setAppBadge' in self.navigator) {
+      let sayi = Number(veri.rozet);
+      if (!Number.isFinite(sayi) || sayi < 1) {
+        // Yük rozet taşımıyorsa (eski sürüm gönderici) ekrandaki
+        // bildirimlere düşülüyor — KENDİ KORUMASINDA.
+        sayi = 0;
         try {
           const bekleyen = await self.registration.getNotifications();
-          await self.navigator.setAppBadge(bekleyen.length || 1);
+          sayi = bekleyen.length;
+        } catch {
+          /* sayı bulunamadı; aşağıdaki taban devreye giriyor */
+        }
+      }
+      // Bir bildirim GÖSTERDİK: rozet en az 1 olmalı. Sıfır yazmak
+      // `clearAppBadge` ile aynı şey ve "haber var" demenin tersi olurdu.
+      if (sayi < 1) sayi = 1;
+
+      if ('setAppBadge' in self.navigator) {
+        try {
+          await self.navigator.setAppBadge(sayi);
         } catch {
           /* rozet isteğe bağlı; başarısızlığı bildirimi bozmaz */
         }

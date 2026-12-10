@@ -8,6 +8,7 @@ import { SEKME_IKON } from '@/components/layout/sekme-ikonlari';
 import { OnamEkrani } from '@/features/veli/OnamEkrani';
 import { useKendiOzet } from '@/hooks/useKendiOzet';
 import { useOturum } from '@/hooks/oturum-baglam';
+import { useRozet } from '@/hooks/useRozet';
 
 /**
  * Veli kabuğu.
@@ -27,6 +28,8 @@ export function VeliKabuk() {
   const { oturum, cikisYap } = useOturum();
   const ogrenci = oturum?.ogrenci;
   const ozet = useKendiOzet('veli_paneli');
+  // Uygulama ekranda: ana ekran rozeti sıfırlanıyor (0098).
+  useRozet();
 
   // 0034 — ONAM KAPISI.
   //

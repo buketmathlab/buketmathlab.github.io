@@ -204,6 +204,25 @@ begin
                -- Korunan şey ücretsiz çağrı hakkının tüketilmesi; geçerli
                -- bir oturum bunun için yeterli bariyer.
                'oturum_gecerli_mi',
+               -- 0098: `bildirim_goruldu` ÜÇ ROLÜN DE KENDİ ucu — kişi
+               -- uygulamayı açtığında KENDİ ana ekran rozetini sıfırlıyor.
+               -- Öğrenci, veli ve öğretmen aynı ucu çağırıyor, o yüzden
+               -- "öğretmen ucu" sayılamaz ve 42501 beklenemez.
+               --
+               -- SIZDIRDIĞI BİLGİ YOK: hiçbir veri döndürmüyor, yalnız kaç
+               -- satır damgalandığını söylüyor. YAZDIĞI YER DE KENDİSİ:
+               -- kimlik jetondan okunuyor, parametre olarak ALINMIYOR,
+               -- yani başkasının rozetine dokunmanın yolu yok.
+               --
+               -- MUAFİYET "KAPI AÇILDI" DEMEK DEĞİL — asıl risk ROL
+               -- KARIŞMASI ve tersi ayrıca ölçülüyor: öğrenci ile veli
+               -- AYNI `kisi_id`yi taşıyor (velinin oturumunda `ogrenci_id`
+               -- ÇOCUĞUN kimliği) ve süzgeçte `rol` olmasaydı veli
+               -- uygulamayı açtığında ÇOCUĞUN rozeti de sıfırlanırdı.
+               -- `rozet_testleri.sql` 14e tam bunu, 14d öğretmenin
+               -- rozetine dokunulmadığını, 14f vekâlette hiç
+               -- temizlenmediğini, 14g müdürün 42501 aldığını ölçüyor.
+               'bildirim_goruldu',
                -- rol şartı taşımayan üçlü (1c ayrıca sayıyor)
                'giris', 'cikis', 'pin_ayarla'
              )

@@ -81,6 +81,8 @@ async function ac({ standalone, pushVar = true, izin = 'default', abone = false,
         bekleyen_degerlendirme: 0, gecikmis_eksik: 0, son_gonderimler: [],
       },
       bildirim_sayilari: { okunmamis_mesaj: 0, puan_bekleyen: 0 },
+      // 0098: uygulama açılınca sunucudaki görülmemiş satırlar damgalanıyor.
+      bildirim_goruldu: { temizlenen: 0 },
       veli_paneli: {
         ogrenci: { ad: 'Ada Yıldırım', sinif: '9A', tur: 'okul' },
         odevler: [], mesajlar: [], ogretmenler: [], okunmamis_mesaj: 0,
@@ -93,6 +95,31 @@ async function ac({ standalone, pushVar = true, izin = 'default', abone = false,
   await p.addInitScript(
     ({ standalone, pushVar, izin, abone }) => {
       window.__izinCagrisi = 0;
+
+      /*
+       * ROZET ÇAĞRILARI KAYDEDİLİYOR (0098).
+       *
+       * Chromium `setAppBadge`'i gerçekten uyguluyor ama başsız
+       * tarayıcıda görünür bir sonucu yok. Ölçülen şey SAYI DEĞİL,
+       * ÇAĞRININ YAPILIP YAPILMADIĞI: uygulama açıldığında rozet
+       * siliniyor mu, sınama düğmesi bir sayı yazıyor mu.
+       */
+      window.__rozetYazilan = [];
+      window.__rozetTemizlendi = 0;
+      Object.defineProperty(Navigator.prototype, 'setAppBadge', {
+        configurable: true,
+        value: (n) => {
+          window.__rozetYazilan.push(n);
+          return Promise.resolve();
+        },
+      });
+      Object.defineProperty(Navigator.prototype, 'clearAppBadge', {
+        configurable: true,
+        value: () => {
+          window.__rozetTemizlendi += 1;
+          return Promise.resolve();
+        },
+      });
 
       if (standalone !== undefined) {
         Object.defineProperty(Navigator.prototype, 'standalone', {
@@ -447,6 +474,178 @@ console.log('\nB12 — HER OLAY KENDİ ETİKETİNİ ALIYOR (0097)');
   (sonuc.every((x) => x.renotify === true) ? tamam : bozuk)('renotify açık (sessiz değişim yok)');
   (sonuc.every((x) => !String(x.tag).startsWith('/')) ? tamam : bozuk)(
     'etiket YOL değil (paylaşılan değer kullanılmıyor)',
+  );
+  await b.close();
+}
+
+console.log('\nB13 — ROZET SAYISI SUNUCUDAN GELİYOR (0098)');
+{
+  /*
+   * ÖĞRETMENİN BİLDİRDİĞİ HÂL: "Bildirim geldi fakat uygulamanın üzerinde
+   * bildirim sayısı yazmıyor."
+   *
+   * Kendi kodumdaki iki kusur ölçülüyor:
+   *
+   *  B13 SAYI YANLIŞ ŞEYİ SAYIYORDU. `getNotifications().length` O ANDA
+   *      EKRANDA DURAN bildirimleri veriyor, "kaç okunmamış haber var"ı
+   *      değil. Bildirim merkezi temizlenince sıfırlanıyor, oysa haber
+   *      hâlâ okunmamış. Sayı artık yükten (`rozet`) okunuyor.
+   *
+   *  B14 İKİ ÇAĞRI AYNI `try` İÇİNDEYDİ. `getNotifications()` hata
+   *      verirse `setAppBadge` HİÇ ÇAĞRILMIYORDU: rozet sessizce
+   *      düşüyordu. Konteynerdeki Chromium o çağrıyı sorunsuz yaptığı
+   *      için bu kusur ancak BİLEREK BOZULAN bir sahneyle ölçülebilir.
+   *      B14 tam onu yapıyor.
+   */
+  const b = await chromium.launch();
+  const p = await b.newPage();
+  await p.goto(`${SUNUCU}/yeni/`, { waitUntil: 'domcontentloaded' });
+  const swKaynak = await readFile(join(kok, 'yeni', 'sw.js'), 'utf8');
+
+  const sonuc = await p.evaluate(async (kaynak) => {
+    const rozetler = [];
+    const gosterilen = [];
+    // `getNotifications` BİLEREK PATLIYOR: ölçülen şey, sayı
+    // bulunamasa bile rozetin yine yazılması.
+    self.registration = {
+      showNotification: (baslik, ayar) => {
+        gosterilen.push({ baslik, tag: ayar.tag });
+        return Promise.resolve();
+      },
+      getNotifications: async () => {
+        throw new Error('bu tarayıcıda yok');
+      },
+    };
+    self.clients = { claim: async () => {}, matchAll: async () => [] };
+    self.skipWaiting = () => {};
+    // `navigator` salt okunur; rozet çağrıları kaydedilsin diye
+    // yeniden tanımlanıyor.
+    Object.defineProperty(self.navigator, 'setAppBadge', {
+      configurable: true,
+      value: (n) => {
+        rozetler.push(n);
+        return Promise.resolve();
+      },
+    });
+    new Function(kaynak)();
+
+    const durt = async (yuk) => {
+      const ev = new Event('push');
+      ev.data = { json: () => yuk };
+      const bekleyen = [];
+      ev.waitUntil = (s) => bekleyen.push(s);
+      self.dispatchEvent(ev);
+      await Promise.all(bekleyen);
+    };
+
+    // Sunucu "üç okunmamış haber" diyor.
+    await durt({ baslik: 'Yeni mesaj var', metin: 'a', yol: '/ogretmen/mesajlar',
+                 tur: 'mesaj', kaynak: 'o-1', rozet: 3 });
+    // Yük rozet taşımıyor (eski sürüm gönderici) — yine de bir rozet
+    // yazılmalı: bildirim gösterildi, "haber yok" demek yanlış olurdu.
+    await durt({ baslik: 'Duyuru', metin: 'b', yol: '/ogrenci', tur: 'duyuru',
+                 kaynak: 'o-2' });
+    // Bozuk sayı: sıfır yazmak `clearAppBadge` ile aynı şey olurdu.
+    await durt({ baslik: 'Puan', metin: 'c', yol: '/ogrenci', tur: 'puan',
+                 kaynak: 'o-3', rozet: 0 });
+
+    return { rozetler, gosterilen: gosterilen.length };
+  }, swKaynak);
+
+  (sonuc.gosterilen === 3 ? tamam : bozuk)(
+    `üç bildirim de gösterildi (${sonuc.gosterilen})`,
+  );
+  (sonuc.rozetler.length === 3 ? tamam : bozuk)(
+    `getNotifications PATLADIĞI HÂLDE rozet üç kez yazıldı (${sonuc.rozetler.length})`,
+  );
+  (sonuc.rozetler[0] === 3 ? tamam : bozuk)(
+    `sayı SUNUCUDAN okundu (${sonuc.rozetler[0]}) — ekrandaki bildirim adedinden değil`,
+  );
+  /*
+   * BOŞ DİZİ "GEÇTİ" SAYILMIYOR.
+   *
+   * İlk yazımda bu iki satır `every(...)` ile ölçüyordu ve provada —
+   * rozet hiç yazılmadığı için dizi boşken — ikisi de ✓ verdi. Boş
+   * veriyle geçen bir ölçüm, ölçüm değil. 0097'de aynı dersi `grep`
+   * hiçbir şey yazdırmadığında almıştım: "koşmadı" ile "geçti" aynı şey
+   * değil. Uzunluk artık şartın parçası.
+   */
+  const taban = sonuc.rozetler.slice(1);
+  (taban.length === 2 && taban.every((n) => n === 1) ? tamam : bozuk)(
+    `rozet taşımayan ve sıfır taşıyan yükte taban 1 (${taban.join(',') || 'HİÇ ÇAĞRI YOK'})`,
+  );
+  (sonuc.rozetler.length === 3 && sonuc.rozetler.every((n) => Number.isInteger(n) && n >= 1)
+    ? tamam
+    : bozuk)('rozet her zaman 1 ve üstü tam sayı (0 yazmak rozeti SİLER)');
+  await b.close();
+}
+
+console.log('\nB14 — UYGULAMA AÇIKSA ROZET YOK (0098)');
+{
+  /*
+   * Rozetin anlamı "bakmadığın bir haber var". Uygulama ekranda duruyorsa
+   * o cümle yanlış. İKİ YERDEN birden silinmesi gerekiyor:
+   *
+   *   • işletim sisteminden (`clearAppBadge`) — ana ekrandaki sayı hemen
+   *     gitsin
+   *   • SUNUCUDAN (`bildirim_goruldu`) — bu adım olmasaydı, telefon
+   *     kapatıldıktan sonra gelen ilk bildirim ESKİ SAYIYI yeniden
+   *     yazardı: "3" diyen bir rozet, öğretmen üçünü de okumuşken.
+   *
+   * İkisi de ölçülüyor, çünkü birini yapıp ötekini atlamak sessiz bir
+   * kusur: ekran doğru görünür, bir sonraki bildirimde sayı geri gelir.
+   */
+  for (const rol of ['ogrenci', 'veli', 'ogretmen']) {
+    const { b, p, rpcler } = await ac({ standalone: undefined, izin: 'granted', rol });
+    const temiz = await p.evaluate(() => window.__rozetTemizlendi);
+    (temiz > 0 ? tamam : bozuk)(`${rol}: işletim sistemi rozeti silindi (${temiz})`);
+    (rpcler.includes('bildirim_goruldu') ? tamam : bozuk)(
+      `${rol}: sunucuya da "görüldü" yazıldı`,
+    );
+    await b.close();
+  }
+}
+
+console.log('\nB15 — ROZET SINAMASI YALNIZ ÖĞRETMENDE (0098)');
+{
+  /*
+   * WebKit'in kendi belgesi: kişi bildirim iznini açık bırakıp rozeti
+   * iOS Ayarlar'dan kapatmış olabilir ve "bu tercihi web uygulamasına
+   * hiç açmıyoruz". Yani kod rozetin görünüp görünmediğini SORAMIYOR —
+   * sınanabiliyor. Düğme sayfadan bir rozet yazıp bakmayı kişiye
+   * bırakıyor.
+   *
+   * ÖĞRENCİNİN PANOSUNDA BU DÜĞMENİN İŞİ YOK: o bir kusur aramıyor.
+   */
+  const { b, p } = await ac({
+    standalone: undefined, izin: 'granted', abone: true, sunucuAbone: true, rol: 'ogretmen',
+  });
+  const dugme = p.getByRole('button', { name: 'Rozeti sına' });
+  ((await dugme.count()) === 1 ? tamam : bozuk)('öğretmende sınama düğmesi var');
+
+  await dugme.click();
+  const yazilan = await p.evaluate(() => window.__rozetYazilan);
+  (yazilan.length === 1 && yazilan[0] === 1 ? tamam : bozuk)(
+    `düğme bir rozet yazdı (${yazilan.join(',') || 'HİÇ'})`,
+  );
+
+  // SONUÇ CÜMLESİ YOL GÖSTERİYOR. "Çalışmıyor" demek yetmez; kapalıysa
+  // nereden açılacağı yazılı olmalı, yoksa öğretmen aramakla uğraşır.
+  const m = await kart(p).innerText();
+  (/Ayarlar → Bildirimler → SEKİZ/.test(m) ? tamam : bozuk)(
+    'rozet kapalıysa nereden açılacağı yazılı',
+  );
+  ((await p.getByRole('button', { name: 'Rozeti temizle' }).count()) === 1 ? tamam : bozuk)(
+    'sınamadan sonra temizleme düğmesi çıkıyor',
+  );
+  await b.close();
+}
+{
+  const { b, p } = await ac({
+    standalone: undefined, izin: 'granted', abone: true, sunucuAbone: true, rol: 'ogrenci',
+  });
+  ((await p.getByRole('button', { name: 'Rozeti sına' }).count()) === 0 ? tamam : bozuk)(
+    'öğrencinin panosunda sınama düğmesi YOK',
   );
   await b.close();
 }

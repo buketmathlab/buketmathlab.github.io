@@ -8642,3 +8642,92 @@ iPhone'da Safari'nin servis işçisinde bu yeteneği sunup sunmadığı
 konteynerden ölçülemiyor. Desteklenmiyorsa blok sessizce geçiliyor ve
 bildirimin kendisi yine görünüyor. Öğretmene de böyle söylendi:
 **güvenilir kanal bildirimin kendisi, rozet değil.**
+
+## 0098 — Ana ekran rozeti: sayıyı sunucu söylüyor
+
+Öğretmenin bildirdiği hâl, 0097'den sonra: *"Mesaj yazdım, hemen bildirim
+geldi, onda sorun yok. Fakat ben uygulamanın üzerinde bildirim sayısını
+görmek istiyorum."*
+
+Yani teslim zinciri kapandı; eksik olan rozet.
+
+### 0097'de yazdığım rozet bloğunun iki kusuru vardı
+
+```js
+try {
+  const bekleyen = await self.registration.getNotifications();
+  await self.navigator.setAppBadge(bekleyen.length || 1);
+} catch {}
+```
+
+**(a) Sayı yanlış şeyi sayıyordu.** `getNotifications()` o anda EKRANDA
+DURAN bildirimleri veriyor, "kaç okunmamış haber var"ı değil. Bildirim
+merkezini temizleyen kişi için sıfır döner, oysa haber hâlâ okunmamış.
+
+**(b) İki çağrı aynı `try` içindeydi.** `getNotifications()` bir
+tarayıcıda hata verirse `setAppBadge` **hiç çağrılmıyordu** — rozet
+sessizce düşüyor ve sebebi hiçbir yere yazılmıyor.
+
+İkincisi, konteynerdeki Chromium o çağrıyı sorunsuz yaptığı için kendi
+ölçümümle **görülemezdi**. Ancak bilerek bozulan bir sahne gösterebilir:
+`B13`, `getNotifications`'ı patlatıp rozetin yine yazıldığını ölçüyor.
+Provasında eski kod geri konduğunda dört kapı birden kırmızıya dönüyor ve
+"HİÇ ÇAĞRI YOK" yazıyor.
+
+> Boş veriyle geçen bir ölçüm, ölçüm değil. B13'ün ilk yazımında iki satır
+> `every(...)` kullanıyordu ve dizi boşken ✓ veriyordu; uzunluk şartın
+> parçası yapıldı. 0097'de aynı dersi `grep` hiçbir şey yazdırmadığında
+> almıştım.
+
+### "Gönderildi" ile "görüldü" ayrı iki şey
+
+Kuyrukta `gonderildi` vardı, `goruldu` yoktu. İkisi aynı şey değil:
+bildirim gider, kişi iki gün uygulamayı açmaz. Rozetin anlamı ikincisi.
+
+- `bildirim_kuyrugu` artık `goruldu timestamptz` taşıyor.
+- `bildirim_kuyrugu_al` her satıra `rozet` koyuyor: o kişinin görülmemiş
+  haber sayısı, **satırın kendisi dahil** (telefon bildirimi gösterdiği
+  anda doğru sayıyı yazsın).
+- Yeni `bildirim_goruldu(p_token)`: uygulama açılınca rozet sıfırlanıyor.
+
+**Rozetin kendi penceresi var:** ölü satır (`deneme >= 5`) ve 30 günden
+eski satır sayılmıyor. `vazgecildi` bu işi görmüyor — o yalnız hiç
+gönderilemeyeni 24 saat sonra emekliye ayırıyor. Pencere olmasa hiç
+uygulama açmayan bir öğrencide rozet "193" derdi ve kimseye bir şey
+anlatmazdı.
+
+### Asıl risk rol karışması
+
+Öğrenci ve veli **aynı `kisi_id`yi** taşıyor: velinin oturumunda
+`ogrenci_id` çocuğun kimliği. İkisini yalnız `rol` ayırıyor. Süzgeçte rol
+olmasaydı veli uygulamayı açtığında **çocuğun rozeti de** sıfırlanır,
+çocuk yeni ödevi hiç görmezdi. `rozet_testleri.sql` 14e tam bunu ölçüyor;
+provası (rol süzgecini silmek) kırmızıya dönüyor.
+
+Vekâlette temizlik yok (0096'nın abonelikte verdiği kararla aynı yerde):
+sahip bir bakmak için girdiğinde asıl öğretmenin haberleri "görüldü"
+sayılmamalı.
+
+### Rozet hâlâ söz verilmiyor — ama artık sınanabiliyor
+
+WebKit'in kendi belgesi şunu yazıyor: kişi bildirim iznini açık bırakıp
+**rozeti iOS Ayarlar'dan kapatmış** olabilir, ve *"bu tercihi web
+uygulamasına hiç açmıyoruz"*. Yani kod rozetin görünüp görünmediğini
+**soramıyor**.
+
+Sorulamayan şey sınanabilir: öğretmenin kartında "Rozeti sına" düğmesi
+sayfadan bir rozet yazıyor ve bakmayı kişiye bırakıyor.
+
+- Görünüyorsa → iOS tercihi açık, kusur push yolunda.
+- Görünmüyorsa → tercih kapalı; kodda yapılacak bir şey yok.
+
+Teşhis tahminle değil bakarak bitiyor. Düğme yalnız öğretmende: öğrencinin
+panosunda bir sınama düğmesinin işi yok.
+
+**Sıradaki olasılık, ölçüm sonrası:** Safari 18.4'ten beri *Declarative
+Web Push* var — yük `web_push: 8030` ve `notification.app_badge` taşıyınca
+rozeti işletim sistemi kendisi yazıyor, servis işçisi hiç koşmadan. Bu tura
+**girilmedi**, çünkü WebKit'in açıklayıcısı geçersiz declarative yükün
+*"yerde bırakıldığını"* (dropped on the floor) yazıyor: biçim yanlışsa
+bildirim tamamen gitmeyebilir. Çalışan teslim yolunu rozet için riske
+atmanın sırası, ölçüm "iOS tarafı açık" dedikten sonra.

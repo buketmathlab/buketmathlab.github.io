@@ -16,6 +16,11 @@ import {
   BILDIRIM_KAPAT,
   bildirimDurumMetni,
   bildirimKurulumAdimlari,
+  ROZET_ACIKLAMA,
+  ROZET_DESTEKLENMIYOR,
+  ROZET_SINA,
+  ROZET_SINAMA_SONUC,
+  ROZET_TEMIZLE,
   type BildirimRolu,
 } from '@/lib/bildirim-metni';
 import { rpc } from '@/services/supabase';
@@ -103,6 +108,8 @@ export function BildirimKarti() {
   const [hal, setHal] = useState<BildirimHali | null>(null);
   const [yukleniyor, setYukleniyor] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
+  // Rozet sınamasının sonucu — null: henüz sınanmadı.
+  const [rozetNotu, setRozetNotu] = useState<string | null>(null);
 
   /**
    * Cihazdaki abonelik BU ROLE mi ait — cevabı sunucu veriyor.
@@ -207,6 +214,41 @@ export function BildirimKarti() {
     }
   }
 
+  /**
+   * ROZETİ SAYFADAN YAZ — ölçüm, özellik değil.
+   *
+   * Servis işçisinden yazılan rozet görünmüyorsa iki sebep olabilir:
+   * iOS Ayarlar'daki "Rozetler" tercihi kapalı, ya da kusur push
+   * yolunda. Sayfadan yazmak ikisini ayırıyor: burada görünüyorsa tercih
+   * açık demektir.
+   *
+   * Sunucuya dokunmuyor, hiçbir şey göndermiyor — yalnız işletim
+   * sistemine bir sayı yazıyor.
+   */
+  async function rozetiSina() {
+    if (typeof navigator === 'undefined' || !('setAppBadge' in navigator)) {
+      setRozetNotu(ROZET_DESTEKLENMIYOR);
+      return;
+    }
+    try {
+      await navigator.setAppBadge(1);
+      setRozetNotu(ROZET_SINAMA_SONUC);
+    } catch {
+      // Çağrı reddedildi: cihaz rozeti yazmaya izin vermiyor.
+      setRozetNotu(ROZET_DESTEKLENMIYOR);
+    }
+  }
+
+  async function rozetiTemizle() {
+    if (typeof navigator === 'undefined' || !('clearAppBadge' in navigator)) return;
+    try {
+      await navigator.clearAppBadge();
+      setRozetNotu(null);
+    } catch {
+      /* yok sayılır */
+    }
+  }
+
   if (!gecerliRol || hal === null) return null;
 
   const r = rol;
@@ -251,6 +293,29 @@ export function BildirimKarti() {
         <p role="status" className="mt-3 text-[14px] leading-relaxed text-danger">
           {hata}
         </p>
+      )}
+
+      {/* ROZET SINAMASI — yalnız öğretmende ve yalnız bildirim AÇIKKEN.
+          Kapalıyken rozet konuşmanın konusu değil. */}
+      {r === 'ogretmen' && hal === 'acik' && (
+        <div className="mt-4 border-t border-line pt-3">
+          <p className="text-[14px] leading-relaxed text-muted">{ROZET_ACIKLAMA}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button tur="sade" olcu="sm" onClick={() => void rozetiSina()}>
+              {ROZET_SINA}
+            </Button>
+            {rozetNotu && (
+              <Button tur="sade" olcu="sm" onClick={() => void rozetiTemizle()}>
+                {ROZET_TEMIZLE}
+              </Button>
+            )}
+          </div>
+          {rozetNotu && (
+            <p role="status" className="mt-2 text-[14px] leading-relaxed text-ink-soft">
+              {rozetNotu}
+            </p>
+          )}
+        </div>
       )}
     </Card>
   );
