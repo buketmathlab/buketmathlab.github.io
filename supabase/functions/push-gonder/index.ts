@@ -27,10 +27,11 @@
  *
  *   • `x-sekiz-anahtar` başlığı — zamanlanmış süpürme (GitHub Actions)
  *     bu yolu kullanır; anahtar depoda değil, GitHub secret'ında.
- *   • `jeton` gövdesi — ÖĞRETMENİN oturum jetonu. Ödev yayınlandıktan
- *     hemen sonra tarayıcı burayı dürtsün diye. Jeton
- *     `bildirim_sayilari` ile doğrulanıyor: o uç yalnız öğretmene açık,
- *     yani "canlı oturumu olan bir öğretmen mi" sorusunun hazır cevabı.
+ *   • `jeton` gövdesi — HERHANGİ BİR ROLÜN oturum jetonu (0096). Olay
+ *     olur olmaz tarayıcı burayı dürtsün diye. Öğretmen ödev yayınlar,
+ *     öğrenci mesaj yazar — ikisi de kendi tarayıcısından dürtebilmeli,
+ *     yoksa karşı tarafın bildirimi süpürmeye kadar bekler. Jeton
+ *     `oturum_gecerli_mi` ile doğrulanıyor.
  *     Dürtme reddedilse bile bildirim kaybolmaz; süpürme yine gönderir.
  */
 
@@ -82,9 +83,24 @@ Deno.serve(async (istek) => {
 
   if (!anahtarDogru) {
     if (!govde.jeton) return yanit({ hata: 'Yetkisiz' }, 401);
-    // Öğretmen jetonu mu — cevabı veritabanı veriyor.
-    const { error } = await db.rpc('bildirim_sayilari', { p_token: govde.jeton });
-    if (error) return yanit({ hata: 'Yetkisiz' }, 401);
+    /*
+     * 0096'DA DEĞİŞTİ: jeton artık `oturum_gecerli_mi` ile doğrulanıyor,
+     * `bildirim_sayilari` ile değil.
+     *
+     * Sebep: o uç YALNIZ ÖĞRETMENE açık. Ama gelen mesaj öğretmenin
+     * tarayıcısından doğmuyor — öğrencinin ya da velinin tarayıcısından
+     * doğuyor. Eski kapıyla o taraf dürtemiyordu ve öğretmenin bildirimi
+     * akşamki süpürmeye kadar bekliyordu.
+     *
+     * Kapı gevşemiyor, yerini değiştiriyor: hâlâ GEÇERLİ BİR OTURUM
+     * gerekiyor. Kuyruğu boşaltmak içerik üretmiyor (içerik kuyruktan
+     * geliyor ve kimin neyi alacağına 0093–0096 karar veriyor); korunan
+     * şey ücretsiz plandaki çağrı hakkının tüketilmesi.
+     */
+    const { data, error } = await db.rpc('oturum_gecerli_mi', { p_token: govde.jeton });
+    if (error || (data as { gecerli?: boolean } | null)?.gecerli !== true) {
+      return yanit({ hata: 'Yetkisiz' }, 401);
+    }
   }
 
   /* ---- Son tarih hatırlatmaları — YALNIZ SÜPÜRMEDE ---- */

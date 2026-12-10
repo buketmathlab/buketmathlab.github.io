@@ -1,4 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
+import { BildirimKarti } from '@/components/BildirimKarti';
 import { AnketKarti } from '@/features/anket/AnketKarti';
 import { Card } from '@/components/ui/Card';
 import { useBenKimim } from '@/hooks/useBenKimim';
@@ -281,6 +282,15 @@ export function Pano() {
                 — öğretmen ekleyebilir, sınıf atayabilirsiniz.
               </p>
             )}
+
+            {/* BİLDİRİMLER (0096) — panonun en altında, öğrenci ve veli
+                panolarındaki kartın aynısı. Rolü oturumdan okuyor; burada
+                "siz" diliyle ve YALNIZ gelen mesaj kapsamıyla çıkıyor.
+                Günlük işlerin üstüne konmadı: bir kez açılıp bırakılacak
+                bir iş. */}
+            <div className="mt-4">
+              <BildirimKarti />
+            </div>
           </>
         )}
       </AsyncBoundary>

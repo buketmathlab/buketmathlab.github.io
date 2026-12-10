@@ -186,6 +186,24 @@ begin
                -- çünkü onlar `anon`a hiç açık değil; cihaz adresleri
                -- tarayıcıdan okunamaz.
                'push_abone_ol', 'push_aboneligi_birak', 'push_abone_mi',
+               -- 0096: `oturum_gecerli_mi` HER ROLE AÇIK ve bu bilinçli.
+               --
+               -- Gelen mesaj öğretmenin tarayıcısından DOĞMUYOR; öğrencinin
+               -- ya da velinin tarayıcısından doğuyor. Kuyruğu boşaltan
+               -- Edge Function'ı o taraf dürtemezse öğretmenin bildirimi
+               -- akşamki süpürmeye kadar bekler. Bu uç, dürtmenin kapısı:
+               -- "bu jeton canlı bir oturum mu", rol sormadan.
+               --
+               -- SIZDIRDIĞI BİLGİ YOK: yalnız true/false dönüyor, kimin
+               -- jetonu olduğunu değil. Geçersiz jetonda da PATLAMIYOR,
+               -- false dönüyor (`ogretmen_bildirimi_testleri.sql` 12i4) —
+               -- çünkü dürtme yolunda 500 dönen bir uç kuyruğu durdururdu.
+               --
+               -- Kuyruğu boşaltmak içerik ÜRETMİYOR: içerik kuyruktan
+               -- geliyor ve kimin neyi alacağına 0093–0096 karar veriyor.
+               -- Korunan şey ücretsiz çağrı hakkının tüketilmesi; geçerli
+               -- bir oturum bunun için yeterli bariyer.
+               'oturum_gecerli_mi',
                -- rol şartı taşımayan üçlü (1c ayrıca sayıyor)
                'giris', 'cikis', 'pin_ayarla'
              )
@@ -244,6 +262,13 @@ begin
      -- 0060: `_mudur(` ve `_sinif_okuyucusu(` da oturumu okuyup rol
      -- denetleyen kapılar; bu uçlar da uydurma jetonla denensin.
      where pg_get_functiondef(h.oid) ~ '_ogretmen\(|_oturum\(|_mudur\(|_sinif_okuyucusu\('
+       -- 0096: `oturum_gecerli_mi` uydurma jetonda BİLEREK patlamıyor,
+       -- false dönüyor. İşi zaten tam olarak bu soruyu cevaplamak:
+       -- "bu jeton canlı mı". Hata fırlatması, dürtme yolunda 500'e
+       -- dönüşür ve kuyruğu durdururdu. Sızdırdığı bilgi yok (true/false).
+       -- Geçersiz jetonda false döndüğü `ogretmen_bildirimi_testleri.sql`
+       -- 12i4'te ayrıca ölçülüyor — yani bu muafiyet ölçümsüz değil.
+       and h.proname <> 'oturum_gecerli_mi'
      order by h.proname
   loop
     select array_agg('null::' || format_type(t, null) order by i)

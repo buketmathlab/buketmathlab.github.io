@@ -58,7 +58,15 @@ declare
                           -- 0075: Okul Gelişim Projesi raporu (toplu sayılar).
                           'proje_raporu',
                           -- 0076: anonim anket sonuçları (n ≥ 5 eşiğiyle).
-                          'anket_sonuclari'];
+                          'anket_sonuclari',
+                          -- 0096: `oturum_gecerli_mi` yalnız "bu jeton canlı
+                          -- mı" diyor, rol sormadan ve veri döndürmeden.
+                          -- Müdürün jetonu da canlı olduğu için true alıyor;
+                          -- bu bir kapsam ihlali değil, ucun tanımı. Müdüre
+                          -- kapalı olan şey veri; burada veri yok.
+                          -- Müdürün abonelik açamadığı
+                          -- `ogretmen_bildirimi_testleri.sql` 12h'de ölçülüyor.
+                          'oturum_gecerli_mi'];
   acik text[] := '{}';
   sayi integer := 0;
 begin

@@ -32,21 +32,24 @@
  * saniyeler sürebilir. Çağrı ateşlenip bırakılıyor.
  *
  * -----------------------------------------------------------------------------
- * YALNIZ ÖĞRETMEN JETONU
+ * HANGİ ROL DÜRTEBİLİR
  *
- * `push-gonder` jetonu `bildirim_sayilari` ile doğruluyor; o uç yalnız
- * öğretmene açık. Öğrenci ya da veli jetonuyla çağrı 401 döner. Boşuna
- * istek atmamak için rol burada da süzülüyor — `Yazisma` bileşeni veli
- * ekranında da kullanılıyor.
+ * 0096'ya kadar yalnız öğretmen: `push-gonder` jetonu `bildirim_sayilari`
+ * ile doğruluyordu ve o uç öğretmene özeldi. Ama gelen mesaj öğretmenin
+ * tarayıcısından DOĞMUYOR; öğrencinin ya da velinin tarayıcısından
+ * doğuyor. O taraf dürtemeyince öğretmenin bildirimi akşamki süpürmeye
+ * kadar bekliyordu — saatlerce.
+ *
+ * Artık `oturum_gecerli_mi` ile doğrulanıyor: rol sormadan, "bu jeton
+ * canlı bir oturum mu". Kapı gevşemedi, yerini değiştirdi.
  *
  * -----------------------------------------------------------------------------
  * OTURUMU KENDİ OKUYOR
  *
  * Jetonu parametre olarak alsaydı, dört çağrı yerinin ikisinde oturumu
  * bileşen ağacından aşağı taşımak gerekirdi (`acik_puanla` ve `Yazisma`
- * yalnız `token` alıyor, `rol` almıyor). Rolü göremeyen bir çağrı yeri,
- * veli ekranından da dürtme atardı. Kaynağı tek yerde okumak hem daha
- * az değişiklik, hem rolün kaybolmadığı tek yol.
+ * yalnız `token` alıyor). Kaynağı tek yerde okumak hem daha az
+ * değişiklik, hem unutulması imkânsız olan yol.
  */
 
 import { oturumOku } from '@/services/supabase';
@@ -56,7 +59,10 @@ const ANON = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 export function bildirimleriDurt(): void {
   const oturum = oturumOku();
-  if (!oturum || oturum.rol !== 'ogretmen' || !oturum.token) return;
+  // 0096: HER ROL DÜRTEBİLİR. Gelen mesaj öğrencinin ya da velinin
+  // tarayıcısından doğuyor; onlar dürtemezse öğretmenin bildirimi
+  // akşamki süpürmeye kadar bekler.
+  if (!oturum || !oturum.token) return;
 
   void fetch(UC, {
     method: 'POST',

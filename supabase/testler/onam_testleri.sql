@@ -301,7 +301,18 @@ begin
                'veli_paneli',
                -- `pin_ayarla` rol şartı taşımıyor (PIN doluyken zaten
                -- 42501 veriyor, `guvenlik_denetimi.sql` 4a ölçüyor).
-               'pin_ayarla'
+               'pin_ayarla',
+               -- 0096: `oturum_gecerli_mi` ÇOCUK HAKKINDA HİÇBİR ŞEY
+               -- SÖYLEMİYOR — yalnız "bu jeton canlı mı", true/false.
+               -- Onam kapısının koruduğu şey çocuğun verisi; burada
+               -- veri yok.
+               --
+               -- İşlevi kuyruğu boşaltan fonksiyonu dürtmek. Onamsız
+               -- velinin bunu yapması zararsız: abonelik açamadığı için
+               -- (`push_abone_ol` onam kapısında reddediyor) kendisine
+               -- hiçbir şey gitmiyor; yalnız başkalarının bekleyen
+               -- bildirimi daha erken çıkıyor.
+               'oturum_gecerli_mi'
              )
        order by p.proname
     loop

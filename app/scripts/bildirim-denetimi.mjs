@@ -76,6 +76,11 @@ async function ac({ standalone, pushVar = true, izin = 'default', abone = false,
       // `sunucuAbone`, tarayıcıdaki abonelikten AYRI: devredilmiş cihazda
       // tarayıcı "abonelik var" der ama sunucu "benim değil" der.
       push_abone_mi: { abone: sunucuAbone === null ? abone : sunucuAbone },
+      ogretmen_panosu: {
+        ogrenci_sayisi: 0, odev_verilen_ogrenci: 0, acik_odev: 0,
+        bekleyen_degerlendirme: 0, gecikmis_eksik: 0, son_gonderimler: [],
+      },
+      bildirim_sayilari: { okunmamis_mesaj: 0, puan_bekleyen: 0 },
       veli_paneli: {
         ogrenci: { ad: 'Ada Yıldırım', sinif: '9A', tur: 'okul' },
         odevler: [], mesajlar: [], ogretmenler: [], okunmamis_mesaj: 0,
@@ -258,7 +263,9 @@ console.log('\nB7 — KVKK METNİNDE BİLDİRİM MADDESİ');
   const m = await p.innerText('body');
   (/cihazın bildirim adresi/.test(m) ? tamam : bozuk)('hangi veri işleniyor yazılı');
   (/Veliye bildirim gönderilmesi: yalnız öğretmenin/.test(m) ? tamam : bozuk)('veli kapsamı ayrıca yazılı');
-  (/Mesajın kendisi bildirimde yer almaz/.test(m) ? tamam : bozuk)('mesaj metninin konmadığı yazılı');
+  (/Öğretmene bildirim gönderilmesi/.test(m) ? tamam : bozuk)('öğretmen kapsamı yazılı');
+  (/öğrencinin adı bildirimde yer almaz/.test(m) ? tamam : bozuk)('adın konmadığı yazılı');
+  (/Mesajların kendisi hiçbir bildirimde yer almaz/.test(m) ? tamam : bozuk)('mesaj metninin konmadığı yazılı');
   (/kişinin kendi açmasıyla başlar/.test(m) ? tamam : bozuk)('onamın kişiye ait olduğu yazılı');
   (/reklam amacıyla kullanılmaz/.test(m) ? tamam : bozuk)('reklam dışlanmış');
   await b.close();
@@ -346,6 +353,35 @@ console.log('\nB10 — DEVREDİLMİŞ CİHAZDA KART YALAN SÖYLEMİYOR (0095)');
   (rpcler.includes('push_abone_mi') ? tamam : bozuk)('bu durumda da soruyor');
   ((await p.getByRole('button', { name: 'Bildirimleri kapat' }).count()) === 1 ? tamam : bozuk)(
     'sunucu "benim" deyince AÇIK gösteriyor',
+  );
+  await b.close();
+}
+
+// ---------------------------------------------------------------------------
+console.log('\nB11 — ÖĞRETMEN PANOSU (0096)');
+{
+  const { b, p } = await ac({ standalone: undefined, rol: 'ogretmen' });
+  const k = kart(p);
+  ((await k.count()) > 0 ? tamam : bozuk)('kart öğretmen panosunda da var');
+  const m = (await k.count()) ? await k.innerText() : '';
+
+  // KAPSAM: öğretmene YALNIZ gelen mesaj. Öğrencinin ya da velinin
+  // kapsamını buraya yazmak, gelmeyecek bildirimler için söz vermek olurdu.
+  (/Bir öğrenci ya da veli size mesaj yazdığında/.test(m) ? tamam : bozuk)(
+    'kapsam: gelen mesaj',
+  );
+  (/Yeni ödev verildiğinde/.test(m) ? bozuk : tamam)('öğrencinin olayları söz verilmiyor');
+
+  // AD DA MESAJ DA GÖRÜNMEYECEK — öğretmenin kendi kararı. Kartın bunu
+  // ÖNCEDEN söylemesi gerekiyor, yoksa "kimden geldiğini neden
+  // görmüyorum" diye aranır.
+  (/Kimden geldiği ve mesajın kendisi bildirimde görünmez/.test(m) ? tamam : bozuk)(
+    'ad ve metnin görünmeyeceği önden söyleniyor',
+  );
+  (/\bsana\b|\bokuyabilirsin\b/.test(m) ? bozuk : tamam)('senli cümle yok');
+
+  ((await p.getByRole('button', { name: 'Bildirimleri aç' }).count()) === 1 ? tamam : bozuk)(
+    'öğretmen de açabiliyor',
   );
   await b.close();
 }

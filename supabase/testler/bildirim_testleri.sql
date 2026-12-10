@@ -14,7 +14,7 @@
 --   3. Aynı olay iki kez kuyruğa girmiyor
 --   4. Puan: yalnız ÖĞRETMENİN verdiği puan haber ediliyor
 --   5. Mesaj: öğrenci kanalı öğrenciye; veli kanalı ÖĞRENCİYE DEĞİL
---   6. Yetki: abonelik role bağlı; öğretmen reddediliyor (0095)
+--   6. Yetki: abonelik role bağlı; kimlik role göre (0095, 0096)
 --   7. Son tarih: yarın teslimi olup göndermeyene; gönderene YOK
 --   8. Gönderici uçları `anon`a kapalı
 -- =============================================================================
@@ -225,11 +225,21 @@ begin
     raise exception '6b: aynı cihaz ikinci satır açtı';
   end if;
 
-  begin
-    perform public.push_abone_ol(jt, 'https://push.ornek/t1', 'p', 'a');
-    raise exception '6c: ÖĞRETMEN jetonu abonelik açabildi';
-  exception when sqlstate '42501' then null;
-  end;
+  -- 0096: ÖĞRETMEN DE ABONE OLABİLİR (gelen mesaj bildirimi). Kritik
+  -- ayrıntı KİMLİK: öğretmen satırı ÖĞRETMENİN kimliğiyle kaydedilmeli.
+  -- `_oturum` öğretmende `ogrenci_id`yi null döndürüyor; eski kod onu
+  -- yazsaydı satır kimsesiz kalır ve hiçbir bildirim eşleşmezdi.
+  perform public.push_abone_ol(jt, 'https://push.ornek/t1', 'p', 'a');
+  if not exists (select 1 from public.push_abonelikleri
+                  where endpoint = 'https://push.ornek/t1'
+                    and rol = 'ogretmen' and kisi_id = s_id) then
+    raise exception '6c: öğretmen aboneliği ÖĞRETMEN kimliğiyle kaydedilmedi';
+  end if;
+  perform public.push_aboneligi_birak(jt, 'https://push.ornek/t1');
+  if exists (select 1 from public.push_abonelikleri
+              where endpoint = 'https://push.ornek/t1') then
+    raise exception '6c2: öğretmen kendi aboneliğini kapatamadı';
+  end if;
 
   -- 0095: VELİ DE ABONE OLABİLİR (öğretmenin isteği). Rol oturumdan
   -- geliyor; istemcinin "ben veliyim" demesi yetmiyor.

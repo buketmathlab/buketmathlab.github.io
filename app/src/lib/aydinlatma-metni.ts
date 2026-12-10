@@ -75,9 +75,10 @@ export const AYDINLATMA_BOLUMLERI: readonly AydinlatmaBolumu[] = [
         'sayılar kullanılır, öğrenci adı raporlara girmez.',
       'Öğrenciye bildirim gönderilmesi: yeni ödev, yaklaşan son tarih, verilen puan, ' +
         'öğretmen mesajı ve duyuru. Veliye bildirim gönderilmesi: yalnız öğretmenin ' +
-        'veliye yazdığı mesaj. Mesajın kendisi bildirimde yer almaz. Bildirim yalnız ' +
-        'kişinin kendi açmasıyla başlar, uygulamadan kapatılabilir ve reklam amacıyla ' +
-        'kullanılmaz.',
+        'veliye yazdığı mesaj. Öğretmene bildirim gönderilmesi: öğrenci ya da veli ' +
+        'mesaj yazdığında; öğrencinin adı bildirimde yer almaz. Mesajların kendisi ' +
+        'hiçbir bildirimde yer almaz. Bildirim yalnız kişinin kendi açmasıyla başlar, ' +
+        'uygulamadan kapatılabilir ve reklam amacıyla kullanılmaz.',
     ],
   },
   {

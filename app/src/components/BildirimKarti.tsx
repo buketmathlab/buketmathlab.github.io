@@ -21,7 +21,7 @@ import {
 import { rpc } from '@/services/supabase';
 
 /**
- * "Bildirimleri aç" kartı — öğrenci ve veli panosunun altında.
+ * "Bildirimleri aç" kartı — öğrenci, veli ve öğretmen panosunun altında.
  *
  * NEDEN SEKME DEĞİL, AYARLAR EKRANI DA DEĞİL. Öğrenci kabuğunda dört,
  * veli kabuğunda beş sekme var; bir yenisi başparmak hedeflerini
@@ -31,11 +31,12 @@ import { rpc } from '@/services/supabase';
  * -----------------------------------------------------------------------------
  * ROL OTURUMDAN OKUNUYOR, PROP OLARAK ALINMIYOR
  *
- * Kart iki panoda da duruyor ve metinleri role göre değişiyor (öğrenciye
- * "sen", veliye "siz"; kapsam da farklı). Rolü prop yapsaydık iki çağrı
- * yerinden biri yanlış yazıldığında veli ekranında senli bir cümle, ya da
- * veliye gelmeyecek olayların sözü görünürdü. Oturum zaten rolü taşıyor;
- * tek kaynaktan okumak o kusuru imkânsız kılıyor.
+ * Kart üç panoda da duruyor ve metinleri role göre değişiyor (öğrenciye
+ * "sen", veliye ve öğretmene "siz"; kapsam üçünde de farklı). Rolü prop
+ * yapsaydık çağrı yerlerinden biri yanlış yazıldığında veli ekranında
+ * senli bir cümle, ya da o role hiç gelmeyecek olayların sözü görünürdü.
+ * Oturum zaten rolü taşıyor; tek kaynaktan okumak o kusuru imkânsız
+ * kılıyor.
  *
  * -----------------------------------------------------------------------------
  * İZİN YALNIZ DOKUNUŞLA İSTENİYOR
@@ -91,8 +92,11 @@ async function mevcutAbonelik(): Promise<PushSubscription | null> {
 
 export function BildirimKarti() {
   const { oturum } = useOturum();
-  const rol = oturum?.rol === 'veli' ? 'veli' : 'ogrenci';
-  const gecerliRol = oturum?.rol === 'veli' || oturum?.rol === 'ogrenci';
+  // MÜDÜR DIŞARIDA: yazışması yok, bildirilecek olayı da yok (0096).
+  const gecerliRol =
+    oturum?.rol === 'veli' || oturum?.rol === 'ogrenci' || oturum?.rol === 'ogretmen';
+  const rol: BildirimRolu =
+    oturum?.rol === 'veli' ? 'veli' : oturum?.rol === 'ogretmen' ? 'ogretmen' : 'ogrenci';
 
   // null: henüz ölçülmedi. Ölçülmeden kart çizilmiyor ki "aç" düğmesi
   // bir an görünüp sonra kaybolmasın.
@@ -205,7 +209,7 @@ export function BildirimKarti() {
 
   if (!gecerliRol || hal === null) return null;
 
-  const r: BildirimRolu = rol;
+  const r = rol;
 
   return (
     <Card>

@@ -9,9 +9,9 @@
 --   11c **MESAJ METNİ BİLDİRİME SIZMIYOR** (ödeme kuralı)
 --   11d Veli satırı ÖĞRENCİNİN cihazına gitmiyor — kanal ayrımı
 --   11e Öğrenci kanalındaki mesaj veliye gitmiyor
---   11f Velinin ya da öğrencinin YAZDIĞI mesaj bildirim üretmiyor
+--   11f Velinin YAZDIĞI mesaj veliye/öğrenciye gitmiyor (öğretmene gidiyor)
 --   11g `push_abone_mi`: cihaz devredilince eski rol "abone değilim" diyor
---   11h `push_abone_mi` öğretmen jetonunu reddediyor
+--   11h `push_abone_mi` rol sınırlı: öğretmen velinin cihazını görmüyor
 --
 -- BU DOSYANIN ÖLÇEMEDİĞİ: bildirimin telefona düştüğü.
 -- =============================================================================
@@ -159,8 +159,21 @@ begin
   insert into public.mesajlar (ogrenci_id, kimden, metin, kanal, ogretmen_id)
   values (o_a, 'veli', 'Teşekkürler hocam.', 'veli', s_id)
   returning id into m_gel;
-  if exists (select 1 from public.bildirim_kuyrugu where kaynak_id = m_gel) then
-    raise exception '11f: VELİNİN YAZDIĞI mesaj bildirim üretti';
+  -- 0096'DA DEĞİŞEN: velinin yazdığı mesaj artık ÖĞRETMENE bildirim
+  -- üretiyor (öğretmenin isteği). Burada ölçülen şey değişmedi ve
+  -- değişmemeli: veli KENDİ yazdığı mesaj için uyandırılmamalı.
+  if exists (select 1 from public.bildirim_kuyrugu
+              where kaynak_id = m_gel and rol = 'veli') then
+    raise exception '11f: veli KENDİ yazdığı mesaj için bildirim aldı';
+  end if;
+  if exists (select 1 from public.bildirim_kuyrugu
+              where kaynak_id = m_gel and rol = 'ogrenci') then
+    raise exception '11f2: velinin mesajı ÖĞRENCİYE bildirim üretti';
+  end if;
+  -- Öğretmene gitmesi 0096'nın konusu; orada ayrıntılı ölçülüyor.
+  if not exists (select 1 from public.bildirim_kuyrugu
+                  where kaynak_id = m_gel and rol = 'ogretmen') then
+    raise exception '11f3: velinin mesajı ÖĞRETMENE bildirim üretmedi (0096)';
   end if;
 
   -- ===========================================================================
@@ -183,13 +196,14 @@ begin
   end if;
 
   -- ===========================================================================
-  raise notice '--- 11h. push_abone_mi öğretmene kapalı ---';
+  raise notice '--- 11h. push_abone_mi rol kapısı ---';
   -- ===========================================================================
-  begin
-    perform public.push_abone_mi(jt, UC);
-    raise exception '11h: ÖĞRETMEN jetonu push_abone_mi çağırabildi';
-  exception when sqlstate '42501' then null;
-  end;
+  -- 0096'DA DEĞİŞEN: öğretmen de abone olabildiği için bu uca da erişiyor.
+  -- Kapı kalkmadı, daraldı — MÜDÜR hâlâ dışarıda (yazışması yok,
+  -- bildirilecek olayı yok).
+  if ((public.push_abone_mi(jt, UC))->>'abone')::boolean then
+    raise exception '11h: öğretmen, velinin cihazını kendi aboneliği sandı';
+  end if;
 
   raise notice '';
   raise notice 'VELİ BİLDİRİMİ TESTLERİ: 8 ÖLÇÜM GEÇTİ';

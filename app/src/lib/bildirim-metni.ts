@@ -12,16 +12,16 @@
  * `kod-fisi.ts`'teki fiş metinleriyle aynı ayrım. Tek metin yazıp ikisine
  * birden kullanmak, velinin ekranında senli bir cümle bırakırdı.
  *
- * NE GELECEĞİ DE FARKLI, ÇÜNKÜ GERÇEKTEN FARKLI:
- * öğrenciye beş olay gidiyor, veliye YALNIZ ÖĞRETMEN MESAJI (0095;
- * öğretmenin istediği kapsam bu). Veliye beş olay yazmak, gelmeyecek
- * bildirimler için söz vermek olurdu.
+ * NE GELECEĞİ DE FARKLI, ÇÜNKÜ GERÇEKTEN FARKLI: öğrenciye beş olay,
+ * veliye yalnız öğretmen mesajı (0095), öğretmene yalnız GELEN mesaj
+ * (0096). Birine ötekinin kapsamını yazmak, gelmeyecek bildirimler için
+ * söz vermek olurdu.
  */
 
 import { ADRES } from './kod-fisi';
 import type { BildirimHali } from './bildirim-ortami';
 
-export type BildirimRolu = 'ogrenci' | 'veli';
+export type BildirimRolu = 'ogrenci' | 'veli' | 'ogretmen';
 
 export const BILDIRIM_BASLIK = 'Bildirimler';
 
@@ -41,11 +41,18 @@ const NE_GELIR: Record<BildirimRolu, string> = {
   veli:
     'Öğretmen size mesaj yazdığında telefonunuza haber düşer. '
     + 'Mesajın kendisi bildirimde görünmez; uygulamadan okursunuz.',
+  // ÖĞRETMENDE AD DA YOK: kilit ekranı öğretmenler odasında
+  // başkasının gözüne girebilir ve yazışmanın kime ait olduğu da
+  // kişisel veri. Öğretmenin kendi kararı.
+  ogretmen:
+    'Bir öğrenci ya da veli size mesaj yazdığında telefonunuza haber düşer. '
+    + 'Kimden geldiği ve mesajın kendisi bildirimde görünmez; uygulamadan okursunuz.',
 };
 
 const ACIK: Record<BildirimRolu, string> = {
   ogrenci: 'Bu cihazda bildirimler açık.',
   veli: 'Bu cihazda bildirimler açık.',
+  ogretmen: 'Bu cihazda bildirimler açık.',
 };
 
 /** Kurulum gerekiyorsa gösterilen adımlar — fişteki yönergeyle aynı yol. */
@@ -60,6 +67,12 @@ const KURULUM: Record<BildirimRolu, readonly string[]> = {
     'Sonra uygulamayı ana ekrandan aç ve buraya geri gel.',
   ],
   veli: [
+    `Safari’de ${ADRES} yazın (Chrome ya da Google değil).`,
+    'Alttaki üç nokta → “Paylaş” → açılan pencereyi yukarı kaydırın.',
+    '“Ana Ekrana Ekle” → “Ekle”.',
+    'Sonra uygulamayı ana ekrandan açıp buraya geri gelin.',
+  ],
+  ogretmen: [
     `Safari’de ${ADRES} yazın (Chrome ya da Google değil).`,
     'Alttaki üç nokta → “Paylaş” → açılan pencereyi yukarı kaydırın.',
     '“Ana Ekrana Ekle” → “Ekle”.',
@@ -82,6 +95,9 @@ const REDDEDILDI: Record<BildirimRolu, string> = {
   veli:
     'Bu cihazda bildirim izni daha önce reddedilmiş. Tarayıcının ayarlarından '
     + 'SEKİZ için bildirime izin verirseniz buradan açabilirsiniz.',
+  ogretmen:
+    'Bu cihazda bildirim izni daha önce reddedilmiş. Tarayıcının ayarlarından '
+    + 'SEKİZ için bildirime izin verirseniz buradan açabilirsiniz.',
 };
 
 const DESTEKLENMIYOR: Record<BildirimRolu, string> = {
@@ -91,16 +107,21 @@ const DESTEKLENMIYOR: Record<BildirimRolu, string> = {
   veli:
     'Bu tarayıcı bildirim göndermeyi desteklemiyor. Mesajları uygulamadan '
     + 'takip etmeye devam edebilirsiniz.',
+  ogretmen:
+    'Bu tarayıcı bildirim göndermeyi desteklemiyor. Mesajları uygulamadan '
+    + 'takip etmeye devam edebilirsiniz.',
 };
 
 export const BILDIRIM_HATA: Record<BildirimRolu, string> = {
   ogrenci: 'Bildirim açılamadı. İnternet bağlantını kontrol edip tekrar dene.',
   veli: 'Bildirim açılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.',
+  ogretmen: 'Bildirim açılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.',
 };
 
 export const BILDIRIM_IZIN_VERILMEDI: Record<BildirimRolu, string> = {
   ogrenci: 'İzin verilmedi, bu yüzden bildirim açılmadı.',
   veli: 'İzin verilmedi, bu yüzden bildirim açılmadı.',
+  ogretmen: 'İzin verilmedi, bu yüzden bildirim açılmadı.',
 };
 
 export function bildirimKurulumAdimlari(rol: BildirimRolu): readonly string[] {
