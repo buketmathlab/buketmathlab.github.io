@@ -358,6 +358,10 @@ echo "==> Duyuru bildirimi testleri (0094)"
 psql_ -d "$DB" -f "$KOK/supabase/testler/duyuru_bildirimi_testleri.sql" 2>&1 \
   | sed 's/psql:[^ ]*sql:[0-9]*: //' | grep -E 'NOTICE|ERROR' | sed 's/^NOTICE:  //'
 
+echo "==> Gönderici yetkileri testleri (0097)"
+psql_ -d "$DB" -f "$KOK/supabase/testler/gonderici_yetkileri_testleri.sql" 2>&1 \
+  | sed 's/psql:[^ ]*sql:[0-9]*: //' | grep -E 'NOTICE|ERROR' | sed 's/^NOTICE:  //'
+
 echo "==> Anon izolasyon testleri"
 psql_ -d "$DB" -f "$KOK/supabase/testler/anon_izolasyon.sql" 2>&1 \
   | sed 's/psql:[^ ]*sql:[0-9]*: //' | grep -E 'NOTICE|ERROR' | sed 's/^NOTICE:  //'

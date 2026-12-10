@@ -386,5 +386,70 @@ console.log('\nB11 — ÖĞRETMEN PANOSU (0096)');
   await b.close();
 }
 
+// ---------------------------------------------------------------------------
+console.log('\nB12 — HER OLAY KENDİ ETİKETİNİ ALIYOR (0097)');
+{
+  /*
+   * CANLIDA YAŞANAN KUSUR. Etiket `yol` iken bütün mesaj bildirimleri
+   * aynı etiketi taşıyordu ve ikincisi birincinin üstüne SESSİZCE
+   * yazılıyordu: bir süpürme üç bildirim gönderdi, öğretmen bir tane
+   * gördü ve "bildirim gelmedi" dedi.
+   *
+   * Servis işçisi gerçek bir worker'da koşturulamadığı için kaynağı
+   * sayfaya yükleyip `push` olayı taklit ediliyor; `showNotification`
+   * yakalanıyor. Ölçülen şey kaynak metni değil, DAVRANIŞ.
+   */
+  const b = await chromium.launch();
+  const p = await b.newPage();
+  await p.goto(`${SUNUCU}/yeni/`, { waitUntil: 'domcontentloaded' });
+  const swKaynak = await readFile(join(kok, 'yeni', 'sw.js'), 'utf8');
+
+  const sonuc = await p.evaluate(async (kaynak) => {
+    const yakalanan = [];
+    // Servis işçisi kapsamının taklidi.
+    self.registration = {
+      showNotification: (baslik, ayar) => {
+        yakalanan.push({ baslik, tag: ayar.tag, renotify: ayar.renotify });
+        return Promise.resolve();
+      },
+      getNotifications: async () => yakalanan,
+    };
+    self.clients = { claim: async () => {}, matchAll: async () => [] };
+    self.skipWaiting = () => {};
+    new Function(kaynak)();
+
+    const durt = async (yuk) => {
+      const ev = new Event('push');
+      ev.data = { json: () => yuk };
+      const bekleyen = [];
+      ev.waitUntil = (s) => bekleyen.push(s);
+      self.dispatchEvent(ev);
+      await Promise.all(bekleyen);
+    };
+
+    // AYNI YOL, FARKLI İKİ OLAY — tam olarak canlıda olan şey.
+    await durt({ baslik: 'Yeni mesaj var', metin: 'a', yol: '/ogretmen/mesajlar',
+                 tur: 'mesaj', kaynak: 'olay-1' });
+    await durt({ baslik: 'Yeni mesaj var', metin: 'b', yol: '/ogretmen/mesajlar',
+                 tur: 'mesaj', kaynak: 'olay-2' });
+    // Kaynağı olmayan yük: yutulmamalı, yine benzersiz olmalı.
+    await durt({ baslik: 'Duyuru', metin: 'c', yol: '/ogrenci' });
+    await durt({ baslik: 'Duyuru', metin: 'd', yol: '/ogrenci' });
+
+    return yakalanan;
+  }, swKaynak);
+
+  (sonuc.length === 4 ? tamam : bozuk)(`dört olay da gösterildi (${sonuc.length})`);
+  const etiketler = new Set(sonuc.map((x) => x.tag));
+  (etiketler.size === 4 ? tamam : bozuk)(
+    `dört ayrı etiket üretildi (${etiketler.size}) — ikincisi birincinin üstüne yazmıyor`,
+  );
+  (sonuc.every((x) => x.renotify === true) ? tamam : bozuk)('renotify açık (sessiz değişim yok)');
+  (sonuc.every((x) => !String(x.tag).startsWith('/')) ? tamam : bozuk)(
+    'etiket YOL değil (paylaşılan değer kullanılmıyor)',
+  );
+  await b.close();
+}
+
 console.log(hata === 0 ? '\n→ BİLDİRİM DENETİMİ GEÇTİ' : `\n→ ${hata} KUSUR`);
 process.exit(hata === 0 ? 0 : 1);

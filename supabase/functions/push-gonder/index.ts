@@ -137,22 +137,41 @@ Deno.serve(async (istek) => {
     baslik: string;
     metin: string;
     yol: string;
+    // 0097: servis işçisi BENZERSİZ ETİKET kurabilsin diye.
+    tur: string;
+    kaynak: string;
     abonelikler: Array<{ endpoint: string; p256dh: string; auth: string }>;
   }>;
 
   const basarili: string[] = [];
   const basarisiz: string[] = [];
+  const cihazsiz: string[] = [];
   const olenler: string[] = [];
+  const ulasilan: string[] = [];
 
   for (const s of satirlar) {
-    // ABONELİĞİ OLMAYAN SATIR BAŞARILI SAYILIYOR: öğrenci bildirimi
-    // açmamış demektir ve o satır sonsuza kadar denenmemeli.
+    /*
+     * ABONELİĞİ OLMAYAN SATIR BAŞARILI SAYILIYOR: kişi bildirimi
+     * açmamış demektir ve o satır sonsuza kadar denenmemeli.
+     *
+     * 0097: AMA AYRI SAYILIYOR. Önce `basarili` ile aynı kovaya
+     * giriyordu, yani çıktıdaki `gonderilen` hem "gerçekten gitti" hem
+     * "kimsenin cihazı yoktu" demek olabiliyordu. Teşhis sırasında bu
+     * belirsizlik zaman kaybettirdi: süpürme "gonderilen: 3" diyordu
+     * ama hiçbir telefon çalmamıştı.
+     */
     if (!s.abonelikler || s.abonelikler.length === 0) {
-      basarili.push(s.id);
+      cihazsiz.push(s.id);
       continue;
     }
 
-    const yuk = JSON.stringify({ baslik: s.baslik, metin: s.metin, yol: s.yol });
+    const yuk = JSON.stringify({
+      baslik: s.baslik,
+      metin: s.metin,
+      yol: s.yol,
+      tur: s.tur,
+      kaynak: s.kaynak,
+    });
     let enAzBiri = false;
 
     for (const a of s.abonelikler) {
@@ -163,6 +182,7 @@ Deno.serve(async (istek) => {
           { TTL: 12 * 60 * 60 },
         );
         enAzBiri = true;
+        ulasilan.push(a.endpoint);
       } catch (e) {
         const kod = (e as { statusCode?: number }).statusCode;
         // 404/410: cihaz artık yok. Listede tutmak her süpürmede boşuna
@@ -175,11 +195,20 @@ Deno.serve(async (istek) => {
   }
 
   /* ---- Sonuçları yaz ---- */
-  if (basarili.length) {
-    await db.rpc('bildirim_isaretle', { p_idler: basarili, p_basarili: true });
+  if (basarili.length || cihazsiz.length) {
+    await db.rpc('bildirim_isaretle', {
+      p_idler: [...basarili, ...cihazsiz],
+      p_basarili: true,
+    });
   }
   if (basarisiz.length) {
     await db.rpc('bildirim_isaretle', { p_idler: basarisiz, p_basarili: false });
+  }
+  if (ulasilan.length) {
+    // 0097: ULAŞILAN CİHAZA DAMGA. `son_basari` dolu bir abonelik, o
+    // cihaza gerçekten gidildiğinin kanıtı — sayıların yorumlanmasına
+    // gerek kalmıyor.
+    await db.rpc('push_basari_yaz', { p_endpointler: [...new Set(ulasilan)] });
   }
   for (const endpoint of olenler) {
     await db.rpc('push_abonelik_sil', { p_endpoint: endpoint });
@@ -188,6 +217,7 @@ Deno.serve(async (istek) => {
   return yanit({
     bakilan: satirlar.length,
     gonderilen: basarili.length,
+    cihazsiz: cihazsiz.length,
     basarisiz: basarisiz.length,
     silinen_cihaz: olenler.length,
   });

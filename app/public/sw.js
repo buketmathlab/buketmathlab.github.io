@@ -44,6 +44,34 @@ self.addEventListener('push', (olay) => {
   const baslik = veri.baslik || 'SEKİZ';
   const yol = typeof veri.yol === 'string' && veri.yol.startsWith('/') ? veri.yol : '/ogrenci';
 
+  /*
+   * ETİKET OLAY BAŞINA BENZERSİZ — 0097'DE DÜZELTİLEN KUSUR.
+   *
+   * Önce `tag: yol` yazıyordu. `yol` PAYLAŞILAN bir değer: bütün mesaj
+   * bildirimleri `/ogrenci/mesajlar`, bütün duyurular `/ogrenci`. Aynı
+   * etiketli ikinci bildirim birincinin YERİNE geçiyor ve
+   * `renotify: false` olduğu için ses de çıkarmıyor.
+   *
+   * Canlıda ölçüldü: bir süpürme ÜÇ bildirim gönderdi, öğretmen BİR
+   * tane gördü ve "bildirim gelmedi" dedi. Haklıydı.
+   *
+   * Artık etiket olayın kimliğini taşıyor (`tur:kaynak`). Tekillik zaten
+   * kuyrukta var (0093), yani etiketin ikinci kapı olmasına gerek yok.
+   *
+   * `kaynak` gelmezse ZAMAN DAMGASI kullanılıyor — yani şüphede kalınca
+   * bildirim GÖSTERİLİYOR. Sessizce yutmak, fazladan göstermekten kötü.
+   */
+  const tur = typeof veri.tur === 'string' && veri.tur ? veri.tur : 'bildirim';
+  // YEDEK DEĞER GERÇEKTEN BENZERSİZ OLMALI. Önce `Date.now()` yazmıştım;
+  // denetim yakaladı: aynı milisaniyede gelen iki bildirim yine aynı
+  // etiketi alıyor ve ikincisi sessizce birincinin üstüne yazılıyordu —
+  // yani düzeltmenin kendisi, düzelttiği kusuru küçük ölçekte
+  // tekrarlıyordu. Rastgele ek bunu kapatıyor.
+  const kaynak =
+    typeof veri.kaynak === 'string' && veri.kaynak
+      ? veri.kaynak
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
   olay.waitUntil(
     (async () => {
       await self.registration.showNotification(baslik, {
@@ -52,19 +80,30 @@ self.addEventListener('push', (olay) => {
         badge: SIMGE,
         lang: 'tr',
         data: { yol },
-        // AYNI OLAY İKİ KEZ GÖSTERİLMESİN. Sunucu tarafında da tekillik
-        // var (0093); bu, aynı bildirimin iki cihaz kaydıyla iki kez
-        // düşmesine karşı ikinci kapı.
-        tag: yol,
-        renotify: false,
+        tag: `${tur}:${kaynak}`,
+        // Etiket zaten benzersiz; yine de açık yazılıyor ki birisi
+        // etiketi paylaşılan bir değere çevirirse sessizlik geri gelmesin.
+        renotify: true,
       });
 
-      // Uygulama simgesinde sayı. Desteklemeyen tarayıcıda sessizce geçilir.
+      /*
+       * ROZET — SÖZ VERİLMİYOR.
+       *
+       * Sayı, O ANDA BEKLEYEN bildirim adedinden hesaplanıyor; sunucuya
+       * sormaya gerek yok. Öğretmen okuyup bildirime dokununca
+       * temizleniyor (`notificationclick`).
+       *
+       * DÜRÜST SINIR: iPhone'da Safari'nin servis işçisinde bu yeteneği
+       * sunup sunmadığı konteynerden ölçülemiyor. Desteklenmiyorsa bu
+       * blok sessizce geçiliyor ve bildirimin kendisi yine görünüyor —
+       * güvenilir kanal o.
+       */
       if ('setAppBadge' in self.navigator) {
         try {
-          await self.navigator.setAppBadge();
+          const bekleyen = await self.registration.getNotifications();
+          await self.navigator.setAppBadge(bekleyen.length || 1);
         } catch {
-          /* rozet isteğe bağlı bir süs; başarısızlığı bildirimi bozmaz */
+          /* rozet isteğe bağlı; başarısızlığı bildirimi bozmaz */
         }
       }
     })(),

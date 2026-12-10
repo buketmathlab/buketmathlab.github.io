@@ -8542,3 +8542,103 @@ farklı). Rol prop olsaydı iki çağrı yerinden biri yanlış yazıldığında
 veli ekranında senli bir cümle ya da **veliye hiç gelmeyecek olayların
 sözü** görünürdü. Oturum zaten rolü taşıyor; tek kaynaktan okumak o
 kusuru imkânsız kılıyor. `B9` ikisini de ölçüyor.
+
+---
+
+## 0097 — Bildirim anında gelmiyordu: unutulmuş tek bir yetki
+
+Öğretmen canlıda denedi ve bildirim gelmedi. Teslim zincirinin tamamı
+sağlamdı — bildirim sonunda düştü, ama ancak elle çalıştırılan süpürmeyle,
+saatler sonra.
+
+### Kök sebep, kayıtların söylediği
+
+```
+16:23:04  POST 200   ← elle süpürme (başlık anahtarı)
+16:24:27  POST 401   ← tarayıcının dürtmesi
+16:26:28  POST 401
+16:27:13  POST 401
+```
+
+Yerel ölçüm gerisini verdi:
+
+| Fonksiyon | service_role |
+|---|---|
+| `bildirim_kuyrugu_al` | ✅ |
+| `bildirim_isaretle` | ✅ |
+| `push_abonelik_sil` | ✅ |
+| **`oturum_gecerli_mi`** | **✗** |
+
+0096'da yazılan
+
+```sql
+revoke all on function public.oturum_gecerli_mi(text)
+  from public, anon, authenticated;
+grant execute on function public.oturum_gecerli_mi(text)
+  to anon, authenticated;
+```
+
+service_role'ün PUBLIC üzerinden gelen örtük EXECUTE hakkını düşürdü ve
+geri vermedi. Edge Function o rolle çalışıyor.
+
+### Asıl mesele: yazılı ders, test değildir
+
+Bu tuzak bu depoda **daha önce yaşanmıştı**. `calistir.sh`'ın başında,
+2026'dan kalma bir not duruyor:
+
+> *"0005'in service_role'ün EXECUTE hakkını PUBLIC üzerinden düşürdüğü
+> CANLIDA anlaşıldı. Taklit gerçeğe ne kadar yakınsa, hata o kadar erken
+> yakalanır."*
+
+Ders yazılmıştı. Ölçüye çevrilmemişti. Bu yüzden tekrarlandı.
+
+`gonderici_yetkileri_testleri.sql` o boşluğu kapatıyor: göndericinin
+çağırdığı **altı ucun her biri**, `set role service_role` ile gerçekten o
+kimliğe geçilerek çağrılıyor. Kataloğa `has_function_privilege` ile
+sormak yetmez — **sormak, denemekle aynı şey değil.**
+
+Prova aynen bugünkü kusuru geri koyuyor ve test kırmızıya dönüyor:
+
+```
+13a: gönderici 6 uçtan 1'inde takılıyor:
+     select public.oturum_gecerli_mi('zzz…') → 42501
+```
+
+### İkinci kusur: etiket paylaşılan bir değerdi
+
+`sw.js` bildirimi `tag: yol` ile gösteriyordu. `yol` paylaşılıyor —
+bütün mesajlar `/ogrenci/mesajlar`, bütün duyurular `/ogrenci`. Aynı
+etiketli ikinci bildirim birincinin **yerine** geçiyor ve
+`renotify: false` olduğu için **ses çıkarmıyor**.
+
+Ölçülen: bir süpürme üç bildirim gönderdi, öğretmen bir tane gördü ve
+"bildirim gelmedi" dedi. Haklıydı.
+
+Etiket artık olayın kimliği: `tur:kaynak`. `bildirim_kuyrugu_al` bu iki
+alanı da döndürüyor.
+
+**Düzeltmenin kendisi de aynı kusuru küçük ölçekte tekrarladı.** Kaynağı
+olmayan yük için yedek değer `Date.now()` idi; yeni denetim kapısı (B12)
+aynı milisaniyede gelen iki bildirimin yine çakıştığını yakaladı.
+Rastgele ek konuldu.
+
+> Kapının ilk iş olarak kendi düzeltmesini yakalaması, kapının çalıştığının
+> en iyi kanıtı.
+
+### Üçüncü kusur: "gönderildi" iki anlama geliyordu
+
+Aboneliği olmayan satır da başarılı sayılıyordu (0093'ün bilinçli
+kuralı) ama aynı sayıya giriyordu. Süpürme `gonderilen: 3` diyordu,
+hiçbir telefon çalmamıştı. Teşhis bu yüzden uzadı.
+
+Artık `cihazsiz` ayrı sayılıyor ve gerçekten ulaşılan cihaza
+`push_basari_yaz` ile damga vuruluyor — `son_basari` dolu bir abonelik,
+o cihaza gidildiğinin kanıtı. 0093 sütunu açmış ama hiç yazmamıştı.
+
+### Rozet — söz verilmedi
+
+`setAppBadge` servis işçisinden, bekleyen bildirim sayısıyla çağrılıyor.
+iPhone'da Safari'nin servis işçisinde bu yeteneği sunup sunmadığı
+konteynerden ölçülemiyor. Desteklenmiyorsa blok sessizce geçiliyor ve
+bildirimin kendisi yine görünüyor. Öğretmene de böyle söylendi:
+**güvenilir kanal bildirimin kendisi, rozet değil.**
