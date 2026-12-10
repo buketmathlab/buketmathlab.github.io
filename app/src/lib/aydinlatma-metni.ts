@@ -17,7 +17,7 @@
 import { OKUL_ADI } from '@/lib/sinif-yazdirma-metni';
 
 /** Belgenin tarihi; içerik değişince güncellenir. */
-export const AYDINLATMA_TARIHI = '09.12.2026';
+export const AYDINLATMA_TARIHI = '10.12.2026';
 
 /** Veri sorumlusu — okul müdürlüğü (öğretmen uygulayıcı). */
 export const VERI_SORUMLUSU = `${OKUL_ADI} Müdürlüğü`;
@@ -57,7 +57,7 @@ export const AYDINLATMA_BOLUMLERI: readonly AydinlatmaBolumu[] = [
       'Giriş kodları ve oturum kayıtları (giriş zamanı).',
       'Bildirim açıldıysa: cihazın bildirim adresi ve bu adrese ait iki şifreleme ' +
         'anahtarı. Bu kayıt cihazın kim olduğunu değil, bildirimin hangi cihaza ' +
-        'gönderileceğini gösterir; öğrenci bildirimi kapattığında silinir.',
+        'gönderileceğini gösterir; bildirim kapatıldığında silinir.',
       'İsimsiz anket yanıtları: kimlikle birlikte saklanmaz; yalnız hangi hafta ' +
         'yanıtlandığı tutulur.',
       'Adres, telefon, T.C. kimlik numarası, doğum tarihi ve öğrenci fotoğrafı ' +
@@ -73,9 +73,11 @@ export const AYDINLATMA_BOLUMLERI: readonly AydinlatmaBolumu[] = [
         'çalışmalarının izlenmesi.',
       'Okul gelişim projesinin izlenmesi ve değerlendirilmesi; bu amaçla yalnız toplu ' +
         'sayılar kullanılır, öğrenci adı raporlara girmez.',
-      'Bildirim gönderilmesi: yeni ödev, yaklaşan son tarih, verilen puan, öğretmen ' +
-        'mesajı ve duyuru. Bildirim yalnız öğrencinin kendi açmasıyla başlar, ' +
-        'uygulamadan kapatılabilir ve reklam amacıyla kullanılmaz.',
+      'Öğrenciye bildirim gönderilmesi: yeni ödev, yaklaşan son tarih, verilen puan, ' +
+        'öğretmen mesajı ve duyuru. Veliye bildirim gönderilmesi: yalnız öğretmenin ' +
+        'veliye yazdığı mesaj. Mesajın kendisi bildirimde yer almaz. Bildirim yalnız ' +
+        'kişinin kendi açmasıyla başlar, uygulamadan kapatılabilir ve reklam amacıyla ' +
+        'kullanılmaz.',
     ],
   },
   {

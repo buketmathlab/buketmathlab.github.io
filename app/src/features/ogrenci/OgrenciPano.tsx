@@ -1,11 +1,11 @@
 import { useNavigate } from 'react-router-dom';
-import { BildirimKarti } from './BildirimKarti';
 import { DuyuruKarti } from './DuyuruKarti';
 import { AnketKarti } from '@/features/anket/AnketKarti';
 import { DurustlukKarti } from './DurustlukKarti';
 import { Card } from '@/components/ui/Card';
 import { Tag } from '@/components/ui/Tag';
 import { AsyncBoundary } from '@/components/ui/Durumlar';
+import { BildirimKarti } from '@/components/BildirimKarti';
 import { KodYenilemeKarti } from '@/components/KodYenilemeKarti';
 import { SonPuanKarti } from '@/components/SonPuanKarti';
 import { EwaluFigure } from '@/components/brand/EwaluFigure';

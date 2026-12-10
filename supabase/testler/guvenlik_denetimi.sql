@@ -160,17 +160,32 @@ begin
                -- gerekli.
                --
                -- MUAFİYET "KAPI AÇILDI" DEMEK DEĞİL. Daha dar kurallar
-               -- `bildirim_testleri.sql` 5. grupta ölçülüyor: ÖĞRETMEN ve
-               -- VELİ jetonu ikisinde de 42501 ile reddediliyor (veli
-               -- jetonunda `_oturum` ÇOCUĞUN kimliğini döndürdüğü için
-               -- bu kapı olmadan veli, çocuğunun bildirimini
-               -- kapatabiliyordu — bu denetim tam onu yakaladı).
+               -- `bildirim_testleri.sql` 6. grupta ölçülüyor.
+               --
+               -- 0095'TE KAPI DEĞİŞTİ, GEVŞEMEDİ. Önce "yalnız öğrenci"
+               -- deniyordu ve VELİ 42501 ile reddediliyordu; artık veli de
+               -- kendi cihazını ekleyip kaldırabiliyor (öğretmenin isteği:
+               -- "Veliye bildirim mesaj gönderildiğinde gitsin").
+               --
+               -- Korunan şey aynı kaldı: veli jetonunda `_oturum` ÇOCUĞUN
+               -- kimliğini döndürüyor, yani kapı olmasaydı veli çocuğunun
+               -- bildirimini kapatabilirdi. 0093'te bunu bu denetim
+               -- yakalamıştı. Kapı şimdi rol üzerinden: herkes yalnız KENDİ
+               -- rolünün satırını siliyor ve velinin çocuğunun kaydına
+               -- dokunamadığı `bildirim_testleri.sql` 6e'de ölçülüyor.
+               -- ÖĞRETMEN üçünde de hâlâ 42501 alıyor.
+               --
+               -- `push_abone_mi` yalnız OKUYOR: "bu cihazdaki abonelik
+               -- benim mi". Başkasının cihazını göremez (sorgu kendi
+               -- `rol` ve `kisi_id`siyle sınırlı) ve hiçbir şey yazmaz.
+               -- Aynı tarayıcıda rol değişince kartın yalan söylememesi
+               -- için var; `veli_bildirimi_testleri.sql` 11g'de ölçülüyor.
                --
                -- Muafiyet DAR: göndericinin uçları (`bildirim_kuyrugu_al`,
                -- `bildirim_isaretle`, `push_abonelik_sil`) listede YOK,
                -- çünkü onlar `anon`a hiç açık değil; cihaz adresleri
                -- tarayıcıdan okunamaz.
-               'push_abone_ol', 'push_aboneligi_birak',
+               'push_abone_ol', 'push_aboneligi_birak', 'push_abone_mi',
                -- rol şartı taşımayan üçlü (1c ayrıca sayıyor)
                'giris', 'cikis', 'pin_ayarla'
              )

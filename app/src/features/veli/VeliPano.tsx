@@ -1,6 +1,7 @@
 import { Card } from '@/components/ui/Card';
 import { AnketKarti } from '@/features/anket/AnketKarti';
 import { AsyncBoundary } from '@/components/ui/Durumlar';
+import { BildirimKarti } from '@/components/BildirimKarti';
 import { KodYenilemeKarti } from '@/components/KodYenilemeKarti';
 import { SonPuanKarti } from '@/components/SonPuanKarti';
 import { EwaluFigure } from '@/components/brand/EwaluFigure';
@@ -128,6 +129,14 @@ export function VeliPano() {
               </li>
             )}
           </ul>
+
+          {/* BİLDİRİMLER (0095) — kod yenilemenin üstünde, öğrenci
+              panosundaki sırayla aynı. Kart rolü oturumdan okuyor; veli
+              ekranında "siz" diliyle ve YALNIZ mesaj kapsamıyla çıkıyor,
+              çünkü veliye yalnız öğretmen mesajı bildiriliyor. */}
+          <div className="mt-4">
+            <BildirimKarti />
+          </div>
 
           {/* KOD YENİLEME — panonun EN ALTINDA (0046). Öğrenci
               panosundaki kartın aynısı, yalnız muhatap "siz". */}

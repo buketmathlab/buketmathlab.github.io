@@ -13,8 +13,8 @@
 --   2. Kapsam: arşiv sınıf ve pasif öğrenci dışarıda
 --   3. Aynı olay iki kez kuyruğa girmiyor
 --   4. Puan: yalnız ÖĞRETMENİN verdiği puan haber ediliyor
---   5. Mesaj: yalnız öğrenci kanalı; metin bildirime SIZMIYOR
---   6. Yetki: öğretmen ve veli jetonu abonelik uçlarında reddediliyor
+--   5. Mesaj: öğrenci kanalı öğrenciye; veli kanalı ÖĞRENCİYE DEĞİL
+--   6. Yetki: abonelik role bağlı; öğretmen reddediliyor (0095)
 --   7. Son tarih: yarın teslimi olup göndermeyene; gönderene YOK
 --   8. Gönderici uçları `anon`a kapalı
 -- =============================================================================
@@ -188,22 +188,31 @@ begin
     raise exception '5b: MESAJ METNİ bildirime sızdı: %', metin;
   end if;
 
-  -- Veli kanalı bu turda öğrenciye bildirim üretmemeli.
+  -- VELİ KANALI ÖĞRENCİYE GİTMEZ.
+  --
+  -- 0095'te veli kanalı artık VELİYE bildirim üretiyor; bu satır onu
+  -- ölçmüyor (o `veli_bildirimi_testleri.sql`'de). Burada ölçülen şey
+  -- değişmedi ve değişmemeli: öğretmen-veli yazışması ÖĞRENCİNİN
+  -- kuyruğuna düşmemeli. `kisi_id` iki rolde de aynı olduğu için
+  -- sayımın `rol` ile daraltılması şart — 0093'te bu koşul yoktu, çünkü
+  -- o zaman veli satırı hiç üretilmiyordu.
   perform public.mesaj_gonder(jt, 'Veliye not ' || ek, o_a, 'veli');
-  select count(*) into n from public.bildirim_kuyrugu where tur = 'mesaj' and kisi_id = o_a;
+  select count(*) into n from public.bildirim_kuyrugu
+   where tur = 'mesaj' and kisi_id = o_a and rol = 'ogrenci';
   if n <> 1 then
     raise exception '5c: VELİ kanalı öğrenciye bildirim üretti (%)', n;
   end if;
 
   -- Öğrencinin kendi yazdığı mesaj da bildirim üretmemeli.
   perform public.mesaj_gonder(joa, 'Hocam soru sormak istiyorum ' || ek, o_a, 'ogrenci');
-  select count(*) into n from public.bildirim_kuyrugu where tur = 'mesaj' and kisi_id = o_a;
+  select count(*) into n from public.bildirim_kuyrugu
+   where tur = 'mesaj' and kisi_id = o_a and rol = 'ogrenci';
   if n <> 1 then
     raise exception '5d: öğrencinin KENDİ mesajı bildirim üretti (%)', n;
   end if;
 
   -- ===========================================================================
-  raise notice '--- 6. Yetki: abonelik yalnız öğrencinin ---';
+  raise notice '--- 6. Yetki: abonelik ROLE BAĞLI (0095) ---';
   -- ===========================================================================
   perform public.push_abone_ol(joa, 'https://push.ornek/a1', 'p256-a', 'auth-a');
   if (select count(*) from public.push_abonelikleri where kisi_id = o_a) <> 1 then
@@ -222,21 +231,39 @@ begin
   exception when sqlstate '42501' then null;
   end;
 
-  begin
-    perform public.push_abone_ol(jva, 'https://push.ornek/v1', 'p', 'a');
-    raise exception '6d: VELİ jetonu abonelik açabildi';
-  exception when sqlstate '42501' then null;
-  end;
+  -- 0095: VELİ DE ABONE OLABİLİR (öğretmenin isteği). Rol oturumdan
+  -- geliyor; istemcinin "ben veliyim" demesi yetmiyor.
+  --
+  -- ÖNCE ONAM. Denetim, onamsız velinin bildirim açabildiğini yakaladı;
+  -- uçlar artık `_onam_kapisi`'ndan geçiyor. Testin onam vermesi, o
+  -- kapının gerçekten orada olduğunun da kanıtı.
+  perform public.onam_ver(jva, public._gecerli_onam_surumu(), 'Alp Velisi');
+  perform public.push_abone_ol(jva, 'https://push.ornek/v1', 'p', 'a');
+  if (select count(*) from public.push_abonelikleri
+       where kisi_id = o_a and rol = 'veli') <> 1 then
+    raise exception '6d: VELİ kendi cihazını ekleyemedi';
+  end if;
 
-  -- VELİ ÇOCUĞUN BİLDİRİMİNİ KAPATAMAZ. `_oturum` veli jetonunda ÇOCUĞUN
-  -- kimliğini döndürüyor; rol kapısı olmasaydı bu silme işe yarardı.
-  begin
-    perform public.push_aboneligi_birak(jva, 'https://push.ornek/a1');
+  -- İKİ ROL, İKİ SATIR, AYNI KİŞİ KİMLİĞİ. `_oturum` veli jetonunda
+  -- ÇOCUĞUN kimliğini döndürdüğü için `kisi_id` ikisinde de aynı;
+  -- ayıran tek şey `rol`. Veli kaydı öğrencininkini ezmemeli.
+  if (select count(*) from public.push_abonelikleri where kisi_id = o_a) <> 2 then
+    raise exception '6d2: veli kaydı öğrencininkinin üstüne yazdı';
+  end if;
+
+  -- VELİ ÇOCUĞUN BİLDİRİMİNİ KAPATAMAZ. 0093'te bu bir 42501'di; 0095'te
+  -- kapı daraldı (herkes kendi rolünü siler), yani çağrı patlamıyor ama
+  -- HİÇBİR ŞEY SİLMİYOR. Ölçülen şey sonuç: kayıt duruyor mu.
+  perform public.push_aboneligi_birak(jva, 'https://push.ornek/a1');
+  if not exists (select 1 from public.push_abonelikleri
+                  where endpoint = 'https://push.ornek/a1' and rol = 'ogrenci') then
     raise exception '6e: VELİ, çocuğunun aboneliğini kapatabildi';
-  exception when sqlstate '42501' then null;
-  end;
-  if (select count(*) from public.push_abonelikleri where kisi_id = o_a) <> 1 then
-    raise exception '6f: veli denemesi aboneliği sildi';
+  end if;
+
+  -- Ama KENDİ aboneliğini kapatabilmeli.
+  perform public.push_aboneligi_birak(jva, 'https://push.ornek/v1');
+  if exists (select 1 from public.push_abonelikleri where endpoint = 'https://push.ornek/v1') then
+    raise exception '6f: veli kendi aboneliğini kapatamadı';
   end if;
 
   -- Başka öğrenci başkasının cihazını silemez.

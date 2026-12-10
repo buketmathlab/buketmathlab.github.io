@@ -14,20 +14,28 @@ import {
   BILDIRIM_HATA,
   BILDIRIM_IZIN_VERILMEDI,
   BILDIRIM_KAPAT,
-  BILDIRIM_KURULUM_ADIMLARI,
   bildirimDurumMetni,
+  bildirimKurulumAdimlari,
+  type BildirimRolu,
 } from '@/lib/bildirim-metni';
 import { rpc } from '@/services/supabase';
 
 /**
- * "Bildirimleri aç" kartı — öğrenci panosunun altında.
+ * "Bildirimleri aç" kartı — öğrenci ve veli panosunun altında.
  *
- * NEDEN SEKME DEĞİL, AYARLAR EKRANI DA DEĞİL. Öğrenci kabuğunda dört
- * sekme var; beşincisi başparmak hedeflerini daraltırdı. `KodYenilemeKarti`
- * aynı soruyu daha önce cevaplamıştı: yılda bir dokunulacak bir iş,
- * panonun altında bir kart. Bildirim de öyle — bir kez açılır, bir daha
- * dokunulmaz. Bunun için ayrı bir Ayarlar ekranı açmak, o ekranın tek
- * sakini olurdu.
+ * NEDEN SEKME DEĞİL, AYARLAR EKRANI DA DEĞİL. Öğrenci kabuğunda dört,
+ * veli kabuğunda beş sekme var; bir yenisi başparmak hedeflerini
+ * daraltırdı. `KodYenilemeKarti` aynı soruyu daha önce cevaplamıştı:
+ * bir kez dokunulup bırakılacak bir iş, panonun altında bir kart.
+ *
+ * -----------------------------------------------------------------------------
+ * ROL OTURUMDAN OKUNUYOR, PROP OLARAK ALINMIYOR
+ *
+ * Kart iki panoda da duruyor ve metinleri role göre değişiyor (öğrenciye
+ * "sen", veliye "siz"; kapsam da farklı). Rolü prop yapsaydık iki çağrı
+ * yerinden biri yanlış yazıldığında veli ekranında senli bir cümle, ya da
+ * veliye gelmeyecek olayların sözü görünürdü. Oturum zaten rolü taşıyor;
+ * tek kaynaktan okumak o kusuru imkânsız kılıyor.
  *
  * -----------------------------------------------------------------------------
  * İZİN YALNIZ DOKUNUŞLA İSTENİYOR
@@ -37,27 +45,32 @@ import { rpc } from '@/services/supabase';
  *
  *   1. Tarayıcılar kullanıcı hareketi olmadan gelen izin isteğini
  *      sessizce reddediyor — yani kart kendiliğinden kendini yakardı.
- *   2. Ne için izin istendiğini okumadan karar veren öğrenci "izin
- *      verme" der ve tarayıcı BİR DAHA SORMAZ. Tek atışlık bir hakkı,
+ *   2. Ne için izin istendiğini okumadan karar veren kişi "izin verme"
+ *      der ve tarayıcı BİR DAHA SORMAZ. Tek atışlık bir hakkı,
  *      açıklama okunmadan harcamak olurdu.
  *
- * Bu yüzden önce ne geleceği yazıyor, izin sonra isteniyor.
+ * -----------------------------------------------------------------------------
+ * SUNUCUYA DA SORULUYOR — TEK TARAYICI, TEK ABONELİK
+ *
+ * Bir tarayıcı bir origin için YALNIZ BİR push aboneliği tutabilir. Aynı
+ * telefonun aynı tarayıcısında önce öğrenci, sonra veli giriş yaparsa
+ * kayıt veliye geçiyor (0095, 4. madde). Tarayıcı hâlâ "abonelik var"
+ * diyor ama o abonelik artık ötekinin.
+ *
+ * Bu yüzden `push_abone_mi` ile SUNUCUYA soruluyor: "bu cihazdaki kayıt
+ * benim mi". Sormasaydık devri alınmış cihazda kart "bildirimler açık"
+ * der, hiçbir bildirim gelmez ve kimse sebebini anlamazdı. Ekranın
+ * doğru söylemesi, kusuru gizlemekten iyi.
  *
  * -----------------------------------------------------------------------------
  * SERVİS İŞÇİSİ ANCAK BURADA KAYDEDİLİYOR
  *
- * Kök adreste (`sekizkyal.com/`) eski uygulama duruyor. `pwa-denetimi`
- * bugüne kadar "hiç service worker yok" diye ölçüyordu ve bunun gerekçesi
- * eski uygulamanın etkilenmemesiydi.
- *
- * Asıl güvence "yokluk" değil, KAPSAM: `/yeni/sw.js` adresinden kaydedilen
- * bir işçinin kapsamı `/yeni/` olur ve kökü kontrol etmesi tarayıcı
- * tarafından ENGELLENİR. Üstelik buradaki işçinin `fetch` dinleyicisi hiç
- * yok — hiçbir isteği karşılamıyor, hiçbir şeyi önbelleğe almıyor, yani
- * sürüm denetimini de bozamıyor.
- *
- * Yine de kayıt TEMBEL: bildirimi açmayan öğrencinin cihazında hiç
- * service worker oluşmuyor. Denetim bunların üçünü de ölçüyor.
+ * Kök adreste (`sekizkyal.com/`) eski uygulama duruyor. Koruyan şey
+ * işçinin YOKLUĞU değil, KAPSAMI: `/yeni/sw.js`'in kapsamı `/yeni/` ve
+ * kökü kontrol etmesi tarayıcı tarafından engelleniyor. İşçinin `fetch`
+ * dinleyicisi de yok — hiçbir isteği karşılamıyor, sürüm denetimini
+ * bozamıyor. Yine de kayıt TEMBEL: bildirimi açmayanın cihazında hiç
+ * oluşmuyor. `pwa-denetimi` üçünü de ölçüyor.
  */
 
 const SW_KAPSAM = import.meta.env.BASE_URL;
@@ -78,27 +91,49 @@ async function mevcutAbonelik(): Promise<PushSubscription | null> {
 
 export function BildirimKarti() {
   const { oturum } = useOturum();
+  const rol = oturum?.rol === 'veli' ? 'veli' : 'ogrenci';
+  const gecerliRol = oturum?.rol === 'veli' || oturum?.rol === 'ogrenci';
+
   // null: henüz ölçülmedi. Ölçülmeden kart çizilmiyor ki "aç" düğmesi
   // bir an görünüp sonra kaybolmasın.
   const [hal, setHal] = useState<BildirimHali | null>(null);
   const [yukleniyor, setYukleniyor] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
 
-  const olc = useCallback(async () => {
+  /**
+   * Cihazdaki abonelik BU ROLE mi ait — cevabı sunucu veriyor.
+   * Ağ düşerse tarayıcının dediğine düşülüyor; kart çizilmeden kalmaktansa
+   * eldeki en iyi bilgiyle çizilsin.
+   */
+  const abonelikDurumu = useCallback(async (): Promise<boolean> => {
     const ab = await mevcutAbonelik();
-    setHal(bildirimHali(ortamiOlc(ab !== null)));
-  }, []);
+    if (!ab) return false;
+    try {
+      const y = await rpc<{ abone: boolean }>('push_abone_mi', {
+        p_token: oturum?.token,
+        p_endpoint: ab.endpoint,
+      });
+      return y.abone === true;
+    } catch {
+      return true;
+    }
+  }, [oturum?.token]);
+
+  const olc = useCallback(async () => {
+    setHal(bildirimHali(ortamiOlc(await abonelikDurumu())));
+  }, [abonelikDurumu]);
 
   useEffect(() => {
+    if (!gecerliRol) return undefined;
     let iptal = false;
     void (async () => {
-      const ab = await mevcutAbonelik();
-      if (!iptal) setHal(bildirimHali(ortamiOlc(ab !== null)));
+      const abone = await abonelikDurumu();
+      if (!iptal) setHal(bildirimHali(ortamiOlc(abone)));
     })();
     return () => {
       iptal = true;
     };
-  }, []);
+  }, [gecerliRol, abonelikDurumu]);
 
   async function ac() {
     setYukleniyor(true);
@@ -108,9 +143,9 @@ export function BildirimKarti() {
 
       const izin = await Notification.requestPermission();
       if (izin !== 'granted') {
-        // Reddedilen izin bir hata değil, bir KARAR. Öğrenci "hayır"
-        // dediyse ekran onu suçlamıyor, yalnız sonucu söylüyor.
-        setHata(BILDIRIM_IZIN_VERILMEDI);
+        // Reddedilen izin bir hata değil, bir KARAR. Ekran suçlamıyor,
+        // yalnız sonucu söylüyor.
+        setHata(BILDIRIM_IZIN_VERILMEDI[rol]);
         await olc();
         return;
       }
@@ -135,7 +170,7 @@ export function BildirimKarti() {
       setHal('acik');
     } catch (e) {
       console.error('Bildirim açılamadı:', e);
-      setHata(e instanceof Error && e.message ? e.message : BILDIRIM_HATA);
+      setHata(e instanceof Error && e.message ? e.message : BILDIRIM_HATA[rol]);
       await olc();
     } finally {
       setYukleniyor(false);
@@ -161,25 +196,27 @@ export function BildirimKarti() {
       setHal('kapali');
     } catch (e) {
       console.error('Bildirim kapatılamadı:', e);
-      setHata(e instanceof Error && e.message ? e.message : BILDIRIM_HATA);
+      setHata(e instanceof Error && e.message ? e.message : BILDIRIM_HATA[rol]);
       await olc();
     } finally {
       setYukleniyor(false);
     }
   }
 
-  if (hal === null) return null;
+  if (!gecerliRol || hal === null) return null;
+
+  const r: BildirimRolu = rol;
 
   return (
     <Card>
       <h2 className="text-[15px] font-semibold text-ink">{BILDIRIM_BASLIK}</h2>
       <p className="mt-1 text-[14px] leading-relaxed text-ink-soft">
-        {bildirimDurumMetni(hal)}
+        {bildirimDurumMetni(hal, r)}
       </p>
 
       {hal === 'kurulmali' && (
         <ol className="mt-3 list-decimal space-y-1 pl-5 text-[14px] leading-relaxed text-ink-soft">
-          {BILDIRIM_KURULUM_ADIMLARI.map((adim) => (
+          {bildirimKurulumAdimlari(r).map((adim) => (
             <li key={adim}>{adim}</li>
           ))}
         </ol>

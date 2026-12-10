@@ -53,7 +53,8 @@ const ODEV = {
  *
  * `__izinCagrisi` sayacı B1'in ölçüsü: sayfa kendiliğinden izin istedi mi.
  */
-async function ac({ standalone, pushVar = true, izin = 'default', abone = false, en = 390 } = {}) {
+async function ac({ standalone, pushVar = true, izin = 'default', abone = false, en = 390,
+                    rol = 'ogrenci', sunucuAbone = null } = {}) {
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: en, height: 900 } });
   p.on('pageerror', (e) => bozuk(`sayfa hatası: ${e.message}`));
@@ -70,6 +71,16 @@ async function ac({ standalone, pushVar = true, izin = 'default', abone = false,
       ogrenci_duyurulari: [],
       push_abone_ol: { abone: true },
       push_aboneligi_birak: { birakildi: true },
+      // Kart cihazdaki aboneliğin KENDİNE ait olup olmadığını sunucuya
+      // soruyor; taklit, fikstürdeki `abone` değerini döndürüyor.
+      // `sunucuAbone`, tarayıcıdaki abonelikten AYRI: devredilmiş cihazda
+      // tarayıcı "abonelik var" der ama sunucu "benim değil" der.
+      push_abone_mi: { abone: sunucuAbone === null ? abone : sunucuAbone },
+      veli_paneli: {
+        ogrenci: { ad: 'Ada Yıldırım', sinif: '9A', tur: 'okul' },
+        odevler: [], mesajlar: [], ogretmenler: [], okunmamis_mesaj: 0,
+        odemeler: [], son_gorulme: null, genel_ortalama: null,
+      },
     }[uc] ?? {};
     return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(govde) });
   });
@@ -125,18 +136,19 @@ async function ac({ standalone, pushVar = true, izin = 'default', abone = false,
     { standalone, pushVar, izin, abone },
   );
 
-  await p.addInitScript(() =>
+  await p.addInitScript((rol) =>
     localStorage.setItem(
       'sekiz_oturum',
       JSON.stringify({
-        rol: 'ogrenci',
+        rol,
         token: 't'.repeat(64),
         ogrenci: { id: 'o1', ad: 'Ada Yıldırım', tur: 'okul', sinif: '9A' },
       }),
     ),
+    rol,
   );
 
-  await p.goto(`${KOK}/ogrenci`, { waitUntil: 'networkidle' });
+  await p.goto(`${KOK}/${rol}`, { waitUntil: 'networkidle' });
   await p.waitForTimeout(600);
   return { b, p, rpcler };
 }
@@ -245,7 +257,9 @@ console.log('\nB7 — KVKK METNİNDE BİLDİRİM MADDESİ');
   await p.goto(`${SUNUCU}/yeni/aydinlatma/`, { waitUntil: 'networkidle' });
   const m = await p.innerText('body');
   (/cihazın bildirim adresi/.test(m) ? tamam : bozuk)('hangi veri işleniyor yazılı');
-  (/öğrencinin kendi açmasıyla başlar/.test(m) ? tamam : bozuk)('onamın öğrenciye ait olduğu yazılı');
+  (/Veliye bildirim gönderilmesi: yalnız öğretmenin/.test(m) ? tamam : bozuk)('veli kapsamı ayrıca yazılı');
+  (/Mesajın kendisi bildirimde yer almaz/.test(m) ? tamam : bozuk)('mesaj metninin konmadığı yazılı');
+  (/kişinin kendi açmasıyla başlar/.test(m) ? tamam : bozuk)('onamın kişiye ait olduğu yazılı');
   (/reklam amacıyla kullanılmaz/.test(m) ? tamam : bozuk)('reklam dışlanmış');
   await b.close();
 }
@@ -273,6 +287,66 @@ console.log('\nB8 — KART PANONUN ALTINDA');
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   (tasma <= 0 ? tamam : bozuk)(`390px: yatay taşma ${tasma} px`);
+  await b.close();
+}
+
+// ---------------------------------------------------------------------------
+console.log('\nB9 — VELİ PANOSU (0095)');
+{
+  const { b, p } = await ac({ standalone: undefined, rol: 'veli' });
+  const k = kart(p);
+  ((await k.count()) > 0 ? tamam : bozuk)('kart veli panosunda da var');
+  const m = (await k.count()) ? await k.innerText() : '';
+
+  // DİL: veliye "siz". Tek metin iki role verilseydi burada senli bir
+  // cümle kalırdı.
+  (/telefonunuza haber düşer/.test(m) ? tamam : bozuk)('veliye "siz" diliyle yazıyor');
+  (/\bsana\b|\bdene\b|\bokuyabilirsin\b/.test(m) ? bozuk : tamam)('senli cümle kalmamış');
+
+  // KAPSAM: veliye YALNIZ mesaj gidiyor. Öğrencinin beş olayını veli
+  // ekranına yazmak, gelmeyecek bildirimler için söz vermek olurdu.
+  (/Öğretmen size mesaj yazdığında/.test(m) ? tamam : bozuk)('kapsam: yalnız öğretmen mesajı');
+  (/Yeni ödev verildiğinde/.test(m) ? bozuk : tamam)('öğrencinin olayları veliye SÖZ VERİLMİYOR');
+  (/bildirimde görünmez/.test(m) ? tamam : bozuk)('mesaj metninin gelmeyeceği yazılı');
+
+  ((await p.getByRole('button', { name: 'Bildirimleri aç' }).count()) === 1 ? tamam : bozuk)(
+    'veli de açabiliyor',
+  );
+  await b.close();
+}
+
+// ---------------------------------------------------------------------------
+console.log('\nB10 — DEVREDİLMİŞ CİHAZDA KART YALAN SÖYLEMİYOR (0095)');
+{
+  // Bir tarayıcı bir origin için TEK abonelik tutabilir. Aynı telefonda
+  // önce öğrenci, sonra veli giriş yaparsa kayıt veliye geçer; tarayıcı
+  // hâlâ "abonelik var" der ama o abonelik artık ötekinin.
+  //
+  // Sunucuya sorulmasaydı kart "bildirimler açık" derdi, hiçbir bildirim
+  // gelmezdi ve kimse sebebini anlamazdı.
+  const { b, p, rpcler } = await ac({
+    standalone: undefined, izin: 'granted', abone: true, sunucuAbone: false,
+  });
+  (rpcler.includes('push_abone_mi') ? tamam : bozuk)('kart sunucuya soruyor');
+  ((await p.getByRole('button', { name: 'Bildirimleri aç' }).count()) === 1 ? tamam : bozuk)(
+    'sunucu "benim değil" deyince kart KAPALI gösteriyor',
+  );
+  ((await p.getByRole('button', { name: 'Bildirimleri kapat' }).count()) === 0 ? tamam : bozuk)(
+    '"açık" yalanı ekranda yok',
+  );
+  await b.close();
+}
+
+// Sunucu "benim" dediğinde açık gösteriyor — B10'un karşı kutbu, yoksa
+// yukarıdaki kapı her şeye "kapalı" diyen bir kartla da geçerdi.
+{
+  const { b, p, rpcler } = await ac({
+    standalone: undefined, izin: 'granted', abone: true, sunucuAbone: true,
+  });
+  (rpcler.includes('push_abone_mi') ? tamam : bozuk)('bu durumda da soruyor');
+  ((await p.getByRole('button', { name: 'Bildirimleri kapat' }).count()) === 1 ? tamam : bozuk)(
+    'sunucu "benim" deyince AÇIK gösteriyor',
+  );
   await b.close();
 }
 

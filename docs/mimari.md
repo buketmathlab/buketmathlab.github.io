@@ -8459,3 +8459,86 @@ akşam 19:23'te çağırıyor.
 Bildirimin telefona **düştüğü**. Konteynerde gerçek push servisi de
 telefon da yok. Ölçülen: kuyruğun kararı, kartın davranışı, servis
 işçisinin sınırları. Teslim, öğretmenin kendi telefonunda görülecek.
+
+---
+
+## 0095 — Veliye mesaj bildirimi
+
+Öğretmenin sorusu önce şuydu: *"Bana bir bildirim gelmeyecek mi? Mesela
+öğrenci ya da veli mesajı gönderildiğinde."* Cevap hayırdı — 0093 bilerek
+dar tutulmuştu. Ardından kararını verdi:
+
+> *"Veliye bildirim mesaj gönderildiğinde gitsin."*
+
+Kapsam tam olarak istenen kadar: **yalnız öğretmenden veliye giden
+mesaj.** Ödev, puan, duyuru ve son tarih veliye gitmiyor.
+
+### Metin bildirime KONMUYOR — duyurunun tersi
+
+0094'te duyurunun metnini bildirime koymuştuk, çünkü duyuru bütün şubeye
+açık bir ilan. Veli yazışması bunun tam tersi: orada **ödeme**
+konuşuluyor ve öğretmenin kuralı açık — *"Ödeme detaylarını öğrenci
+görmesin."*
+
+Bildirim kilit ekranında görünür; velinin telefonu evde masada durabilir.
+Metni koymak, kapalı bir kanalı kilit ekranında açmak olurdu.
+
+**Prova bunu gösterdi:** metin konsaydı kilit ekranına düşecek cümle
+test fikstüründe aynen görüldü — *"Ödeme için haftaya uğrayabilir
+misiniz?"*
+
+### En kritik yer: rol ayrımı
+
+`_oturum` veli jetonunda **çocuğun** kimliğini döndürüyor. Yani kuyrukta
+veli satırıyla öğrenci satırının `kisi_id`si **aynı**; ayıran tek şey
+`rol`. 0093'ün `bildirim_kuyrugu_al` fonksiyonundaki
+
+```sql
+where a.rol = k.rol and a.kisi_id = k.kisi_id
+```
+
+koşulu düşerse öğretmen-veli yazışması **çocuğun telefonuna** düşer.
+`11d` bunu ölçüyor ve prova kırmızıya döndürdü.
+
+### Kapatma kapısı daraldı, gevşemedi
+
+0093'te `push_aboneligi_birak` "yalnız öğrenci" diyordu; sebebi güvenlik
+denetiminin yakaladığı gerçek bir kusurdu — veli, çocuğunun bildirimini
+kapatabiliyordu. Veli artık kendi bildirimini kapatabilmeli, ama
+çocuğununkine dokunamamalı. Kapı kaldırılmadı, **rol üzerinden
+daraltıldı**: herkes yalnız kendi rolünün satırını siliyor.
+
+Dikkat çekici ayrıntı: koruma artık bir **hata** değil, bir **etkisizlik**.
+Veli çocuğunun uç adresiyle çağırırsa çağrı patlamıyor, hiçbir şey
+silmiyor. Test de buna göre değişti — ölçülen şey istisna değil, **sonuç**:
+kayıt duruyor mu.
+
+### Denetim yine kusur buldu: onamsız veli
+
+İlk yazımda onam kapısı yoktu. `guvenlik_denetimi.sql` ve
+`onam_testleri.sql` 9. grup aynı anda yakaladı: **onam vermemiş bir veli
+bildirim açabiliyordu** — yani KVKK onayı alınmadan cihaz adresi
+saklanacak ve ona çocuğu hakkında haber gönderilecekti. Üç ucun üçünde de
+`_onam_kapisi` var artık.
+
+> İki turda üst üste, kusuru bulan şey denetimin kendisi oldu.
+
+### Tek tarayıcı, tek abonelik — ekran yalan söylemesin
+
+Bir tarayıcı bir origin için **tek** push aboneliği tutabilir. Aynı
+telefonda önce öğrenci, sonra veli giriş yaparsa kayıt sonuncuya geçiyor.
+Bu bizim kusurumuz değil, tarayıcının kuralı — ama sessiz bırakılırsa
+öğrencinin kartı "bildirimler açık" der, hiçbir bildirim gelmez ve kimse
+sebebini anlamaz.
+
+Yeni uç `push_abone_mi` bunu çözüyor: kart tarayıcıya değil **sunucuya**
+soruyor, "bu cihazdaki kayıt benim mi". `B10` iki yönde de ölçüyor —
+sunucu "benim değil" deyince kapalı, "benim" deyince açık.
+
+### Kart rolü oturumdan okuyor
+
+Metinler role göre değişiyor (öğrenciye "sen", veliye "siz"; kapsam da
+farklı). Rol prop olsaydı iki çağrı yerinden biri yanlış yazıldığında
+veli ekranında senli bir cümle ya da **veliye hiç gelmeyecek olayların
+sözü** görünürdü. Oturum zaten rolü taşıyor; tek kaynaktan okumak o
+kusuru imkânsız kılıyor. `B9` ikisini de ölçüyor.

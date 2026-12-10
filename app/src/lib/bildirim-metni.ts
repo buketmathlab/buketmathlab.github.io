@@ -5,39 +5,67 @@
  * Denetim betiği bu sabitleri içe aktarıyor, yani metin değişirse test
  * de onunla değişir — ekranla testin ayrışması mümkün olmuyor.
  *
- * DİL: öğrenciye "sen" (öğrenci kabuğunun geri kalanıyla aynı).
+ * -----------------------------------------------------------------------------
+ * İKİ MUHATAP, İKİ DİL
+ *
+ * Öğrenciye "sen", veliye "siz" — kabukların geri kalanıyla ve
+ * `kod-fisi.ts`'teki fiş metinleriyle aynı ayrım. Tek metin yazıp ikisine
+ * birden kullanmak, velinin ekranında senli bir cümle bırakırdı.
+ *
+ * NE GELECEĞİ DE FARKLI, ÇÜNKÜ GERÇEKTEN FARKLI:
+ * öğrenciye beş olay gidiyor, veliye YALNIZ ÖĞRETMEN MESAJI (0095;
+ * öğretmenin istediği kapsam bu). Veliye beş olay yazmak, gelmeyecek
+ * bildirimler için söz vermek olurdu.
  */
 
 import { ADRES } from './kod-fisi';
 import type { BildirimHali } from './bildirim-ortami';
 
+export type BildirimRolu = 'ogrenci' | 'veli';
+
 export const BILDIRIM_BASLIK = 'Bildirimler';
+
+export const BILDIRIM_AC = 'Bildirimleri aç';
+export const BILDIRIM_KAPAT = 'Bildirimleri kapat';
 
 /**
  * NE GELECEĞİ SAYILIYOR, "haberdar ol" denmiyor.
  *
- * Öğrenci neye izin verdiğini bilmeli. Beş olayın dördü burada tek tek
- * yazılı; son tarih hatırlatması da onlardan biri. Belirsiz bir söz
- * ("önemli gelişmeler") izin istemek değil, izin koparmak olurdu.
+ * Kişi neye izin verdiğini bilmeli. Belirsiz bir söz ("önemli
+ * gelişmeler") izin istemek değil, izin koparmak olurdu.
  */
-export const BILDIRIM_NE_GELIR =
-  'Yeni ödev verildiğinde, son tarih yaklaştığında, puanın verildiğinde, '
-  + 'öğretmenin sana mesaj ya da duyuru yazdığında telefonuna haber düşer.';
+const NE_GELIR: Record<BildirimRolu, string> = {
+  ogrenci:
+    'Yeni ödev verildiğinde, son tarih yaklaştığında, puanın verildiğinde, '
+    + 'öğretmenin sana mesaj ya da duyuru yazdığında telefonuna haber düşer.',
+  veli:
+    'Öğretmen size mesaj yazdığında telefonunuza haber düşer. '
+    + 'Mesajın kendisi bildirimde görünmez; uygulamadan okursunuz.',
+};
 
-export const BILDIRIM_AC = 'Bildirimleri aç';
-export const BILDIRIM_KAPAT = 'Bildirimleri kapat';
-export const BILDIRIM_ACIK = 'Bu cihazda bildirimler açık.';
+const ACIK: Record<BildirimRolu, string> = {
+  ogrenci: 'Bu cihazda bildirimler açık.',
+  veli: 'Bu cihazda bildirimler açık.',
+};
 
 /** Kurulum gerekiyorsa gösterilen adımlar — fişteki yönergeyle aynı yol. */
 export const BILDIRIM_KURULUM_BASLIK =
   'iPhone ve iPad’de bildirim, yalnız ana ekrana eklenmiş uygulamada çalışır.';
 
-export const BILDIRIM_KURULUM_ADIMLARI: readonly string[] = [
-  `Safari’de ${ADRES} aç (Chrome ya da Google değil).`,
-  'Alttaki üç nokta → “Paylaş” → açılan pencereyi yukarı kaydır.',
-  '“Ana Ekrana Ekle” → “Ekle”.',
-  'Sonra uygulamayı ana ekrandan aç ve buraya geri gel.',
-];
+const KURULUM: Record<BildirimRolu, readonly string[]> = {
+  ogrenci: [
+    `Safari’de ${ADRES} aç (Chrome ya da Google değil).`,
+    'Alttaki üç nokta → “Paylaş” → açılan pencereyi yukarı kaydır.',
+    '“Ana Ekrana Ekle” → “Ekle”.',
+    'Sonra uygulamayı ana ekrandan aç ve buraya geri gel.',
+  ],
+  veli: [
+    `Safari’de ${ADRES} yazın (Chrome ya da Google değil).`,
+    'Alttaki üç nokta → “Paylaş” → açılan pencereyi yukarı kaydırın.',
+    '“Ana Ekrana Ekle” → “Ekle”.',
+    'Sonra uygulamayı ana ekrandan açıp buraya geri gelin.',
+  ],
+};
 
 /**
  * REDDEDİLMİŞ İZİN — düğme göstermenin anlamı yok.
@@ -47,33 +75,51 @@ export const BILDIRIM_KURULUM_ADIMLARI: readonly string[] = [
  * Yazdırma kusurunda öğrenilen ders: çalışmayan düğme, olmayan düğmeden
  * kötüdür.
  */
-export const BILDIRIM_REDDEDILDI =
-  'Bu cihazda bildirim izni daha önce reddedilmiş. Tarayıcının ayarlarından '
-  + 'SEKİZ için bildirime izin verirsen buradan açabilirsin.';
+const REDDEDILDI: Record<BildirimRolu, string> = {
+  ogrenci:
+    'Bu cihazda bildirim izni daha önce reddedilmiş. Tarayıcının ayarlarından '
+    + 'SEKİZ için bildirime izin verirsen buradan açabilirsin.',
+  veli:
+    'Bu cihazda bildirim izni daha önce reddedilmiş. Tarayıcının ayarlarından '
+    + 'SEKİZ için bildirime izin verirseniz buradan açabilirsiniz.',
+};
 
-export const BILDIRIM_DESTEKLENMIYOR =
-  'Bu tarayıcı bildirim göndermeyi desteklemiyor. Ödevlerini uygulamadan '
-  + 'takip etmeye devam edebilirsin.';
+const DESTEKLENMIYOR: Record<BildirimRolu, string> = {
+  ogrenci:
+    'Bu tarayıcı bildirim göndermeyi desteklemiyor. Ödevlerini uygulamadan '
+    + 'takip etmeye devam edebilirsin.',
+  veli:
+    'Bu tarayıcı bildirim göndermeyi desteklemiyor. Mesajları uygulamadan '
+    + 'takip etmeye devam edebilirsiniz.',
+};
 
-export const BILDIRIM_HATA =
-  'Bildirim açılamadı. İnternet bağlantını kontrol edip tekrar dene.';
+export const BILDIRIM_HATA: Record<BildirimRolu, string> = {
+  ogrenci: 'Bildirim açılamadı. İnternet bağlantını kontrol edip tekrar dene.',
+  veli: 'Bildirim açılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.',
+};
 
-export const BILDIRIM_IZIN_VERILMEDI =
-  'İzin verilmedi, bu yüzden bildirim açılmadı.';
+export const BILDIRIM_IZIN_VERILMEDI: Record<BildirimRolu, string> = {
+  ogrenci: 'İzin verilmedi, bu yüzden bildirim açılmadı.',
+  veli: 'İzin verilmedi, bu yüzden bildirim açılmadı.',
+};
+
+export function bildirimKurulumAdimlari(rol: BildirimRolu): readonly string[] {
+  return KURULUM[rol];
+}
 
 /** Kartın o anki durumuna göre ana cümle — denetim bunu okuyor. */
-export function bildirimDurumMetni(hal: BildirimHali): string {
+export function bildirimDurumMetni(hal: BildirimHali, rol: BildirimRolu): string {
   switch (hal) {
     case 'kurulmali':
       return BILDIRIM_KURULUM_BASLIK;
     case 'desteklenmiyor':
-      return BILDIRIM_DESTEKLENMIYOR;
+      return DESTEKLENMIYOR[rol];
     case 'reddedildi':
-      return BILDIRIM_REDDEDILDI;
+      return REDDEDILDI[rol];
     case 'acik':
-      return BILDIRIM_ACIK;
+      return ACIK[rol];
     case 'kapali':
     default:
-      return BILDIRIM_NE_GELIR;
+      return NE_GELIR[rol];
   }
 }
