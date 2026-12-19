@@ -948,21 +948,34 @@ console.log('\n5. Metindeki iddialar');
    * mesajdır. */
   bak(
     'veli bildirimi: öğretmen mesajı yazılı',
-    /Öğretmen mesaj yazdığında velinin telefonuna bildirim düşer/.test(veliMetni),
+    /Öğretmen mesaj yazdığında velinin telefonuna bildirim gelir/.test(veliMetni),
   );
   bak(
     'veli bildirimi: MESAJIN KENDİSİ görünmediği yazılı',
     /Mesajın kendisi bildirimde görünmez/.test(veliMetni),
   );
+  /* CÜMLE BAŞI BÜYÜK HARF — PROVANIN YAKALADIĞI KÖR NOKTA.
+   *
+   * Desen önce yalnız küçük harfliydi. Provada veli maddesini
+   * "Yeni ödev verildiğinde velinin telefonuna bildirim gelir." diye
+   * değiştirdim: ölçüm İKİ kusur vermesi gerekirken BİR verdi — yani
+   * tam da yasakladığı cümle, büyük harfle yazıldığı için yasağın
+   * altından geçiyordu.
+   *
+   * `/i` bayrağı KULLANILMIYOR: Türkçede 'ı' ↔ 'I' eşleşmesi JavaScript'te
+   * yanlış kurulur (U+0130 tuzağı, dosyanın başındaki `kucult` notu).
+   * Yalnız ilk harf için sınıf yazmak hem kesin hem dar. */
   bak(
     'veli bölümü öğrencinin olaylarını VAAT ETMİYOR',
-    !/yeni ödev verildiğinde|son tarih yaklaştığında|puanı hesaplandığında/.test(veliMetni),
+    !/[Yy]eni ödev verildiğinde|[Ss]on tarih yaklaştığında|[Pp]uanı hesaplandığında/.test(
+      veliMetni,
+    ),
   );
 
   /* ÖĞRETMEN — AD DA İÇERİK DE YOK (0096, öğretmenin kendi kararı). */
   bak(
     'öğretmen bildirimi: gelen mesaj yazılı',
-    /mesaj yazdığında öğretmenin telefonuna bildirim düşer/.test(ogretmenMetni),
+    /mesaj yazdığında öğretmenin telefonuna bildirim gelir/.test(ogretmenMetni),
   );
   bak(
     'öğretmen bildirimi: AD ve içerik görünmediği yazılı',

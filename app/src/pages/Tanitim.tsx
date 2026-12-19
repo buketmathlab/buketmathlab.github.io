@@ -701,7 +701,7 @@ function Ogrenci() {
              aratmak olurdu. */
           [
             'Zamanında Haber',
-            'Yeni ödev verildiğinde, son tarih yaklaştığında, puanı hesaplandığında, öğretmeninden mesaj ya da duyuru geldiğinde telefonuna bildirim düşer. Bildirimler, uygulama telefonun ana ekranına eklendiğinde çalışır.',
+            'Yeni ödev verildiğinde, son tarih yaklaştığında, puanı hesaplandığında, öğretmeninden mesaj ya da duyuru geldiğinde telefonuna bildirim gelir. Bildirimler, uygulama telefonun ana ekranına eklendiğinde çalışır.',
           ],
         ]}
       />
@@ -787,7 +787,7 @@ function Ogretmen() {
              ürünün ölçülen davranışı — denetim onu ayrıca arıyor. */
           [
             'Gelen Mesajdan Haberdar',
-            'Bir öğrenci ya da veli mesaj yazdığında öğretmenin telefonuna bildirim düşer. Kimden geldiği ve mesajın içeriği bildirimde görünmez; öğretmen uygulamadan okur.',
+            'Bir öğrenci ya da veli mesaj yazdığında öğretmenin telefonuna bildirim gelir. Kimden geldiği ve mesajın içeriği bildirimde görünmez; öğretmen uygulamadan okur.',
           ],
         ]}
       />
@@ -918,7 +918,7 @@ function Veli() {
              okuyabileceği bir mesajdır. */
           [
             'Mesajdan Anında Haberdar',
-            'Öğretmen mesaj yazdığında velinin telefonuna bildirim düşer. Mesajın kendisi bildirimde görünmez; veli uygulamadan okur. Bildirimler, uygulama telefonun ana ekranına eklendiğinde çalışır.',
+            'Öğretmen mesaj yazdığında velinin telefonuna bildirim gelir. Mesajın kendisi bildirimde görünmez; veli uygulamadan okur. Bildirimler, uygulama telefonun ana ekranına eklendiğinde çalışır.',
           ],
           /* BASILI ÇİZELGE (0091–0092). Uygulamaya hiç girmeyen veliye
              de ulaşan tek kanal bu, o yüzden veli bölümünde. Metin
