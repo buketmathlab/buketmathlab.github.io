@@ -690,6 +690,19 @@ function Ogrenci() {
             'Puan ve Gelişim',
             'Ödevini gönderdikten sonra aldığı puanı, soru bazlı doğru-yanlış analizini, tüm ödevlerden genel başarı ortalamasını ve gelişimini güçlendirebileceği konu alanlarını takip eder.',
           ],
+          /* BİLDİRİM — SAYFADAKİ İLK ANMA, O YÜZDEN KOŞULU DA BURADA.
+             Sayılan beş olay ürünün GERÇEKTEN gönderdikleri (0093–0094);
+             denetim listeyi tetikleyicilerle karşılaştırıyor, yani
+             buraya altıncı bir olay yazmak sessizce geçmez.
+
+             "Ana ekrana eklendiğinde" cümlesi bir kısıt ve bilerek
+             duruyor: iPhone'da bildirim yalnız ana ekrana eklenmiş
+             uygulamada çalışıyor. Söylememek, gelmeyen bildirimi
+             aratmak olurdu. */
+          [
+            'Zamanında Haber',
+            'Yeni ödev verildiğinde, son tarih yaklaştığında, puanı hesaplandığında, öğretmeninden mesaj ya da duyuru geldiğinde telefonuna bildirim düşer. Bildirimler, uygulama telefonun ana ekranına eklendiğinde çalışır.',
+          ],
         ]}
       />
       <Not>Öğrenci yalnızca ödev teslim etmez; kendi öğrenme sürecini takip eder.</Not>
@@ -766,6 +779,15 @@ function Ogretmen() {
           [
             'Konu Alanları',
             'Sınıfın hangi matematik konularında gelişime ihtiyaç duyduğunu görür.',
+          ],
+          /* ÖĞRETMENİN BİLDİRİMİ — AD DA İÇERİK DE YOK (0096).
+             Öğretmenin kendi kararıydı: telefon öğretmenler odasında
+             masada olabilir ve yazışmanın KİME ait olduğu da kişisel
+             veri. Cümlenin ikinci yarısı bu yüzden maddenin süsü değil,
+             ürünün ölçülen davranışı — denetim onu ayrıca arıyor. */
+          [
+            'Gelen Mesajdan Haberdar',
+            'Bir öğrenci ya da veli mesaj yazdığında öğretmenin telefonuna bildirim düşer. Kimden geldiği ve mesajın içeriği bildirimde görünmez; öğretmen uygulamadan okur.',
           ],
         ]}
       />
@@ -884,6 +906,28 @@ function Veli() {
           [
             'Doğru Zamanda Destek',
             'Bu görünürlük, öğrencinin ihtiyaç duyduğu desteğin doğru zamanda verilmesine yardımcı olur.',
+          ],
+          /* VELİNİN BİLDİRİMİ — YALNIZ MESAJ, VE İÇERİK YOK (0095).
+             Kapsam öğrencininkinden DAR ve bu bilerek: veliye ödev,
+             puan ya da duyuru bildirimi gitmiyor. Buraya öğrencinin
+             listesini yazmak, gelmeyecek bildirim için söz vermek
+             olurdu.
+
+             İçeriğin görünmemesi ödeme gizliliği kuralının da karşılığı:
+             kilit ekranında okunabilen bir mesaj, yanındaki kişinin de
+             okuyabileceği bir mesajdır. */
+          [
+            'Mesajdan Anında Haberdar',
+            'Öğretmen mesaj yazdığında velinin telefonuna bildirim düşer. Mesajın kendisi bildirimde görünmez; veli uygulamadan okur. Bildirimler, uygulama telefonun ana ekranına eklendiğinde çalışır.',
+          ],
+          /* BASILI ÇİZELGE (0091–0092). Uygulamaya hiç girmeyen veliye
+             de ulaşan tek kanal bu, o yüzden veli bölümünde. Metin
+             `veli-cizelgesi-metni.ts`'teki gerçekle aynı şeyi söylüyor:
+             öğrenci başına bir A4, altında veli kodu ve kurulum
+             yönergesi. */
+          [
+            'Ödev Çizelgesi',
+            'Öğretmen her öğrenci için ayrı bir A4 çizelge yazdırabilir: ödev tarihleri, alınan puanlar, soru dökümü ve çalışılacak konu alanları tek sayfada. Çizelgenin altında velinin giriş kodu ve uygulamayı telefona ekleme yönergesi yer alır.',
           ],
         ]}
       />

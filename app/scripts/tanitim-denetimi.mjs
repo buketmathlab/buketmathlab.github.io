@@ -577,9 +577,27 @@ console.log('\n5. Metindeki iddialar');
    * doğru ve hâlâ ölçülüyor. Kaldırılan tek şey cümle. */
 
   /* BULUNMAMASI GEREKENLER — bugün YAPILMAYAN şeyler. */
+  /* ⚠ "BİLDİRİM GÖNDERME VAADİ" YASAĞI KALDIRILDI — ÖMRÜ DOLDU.
+   *
+   * Satır şuydu ve bu listede DOĞRU duruyordu:
+   *
+   *     ['bildirim gönderme vaadi', /bildirim gönder/i],
+   *
+   * Listenin adı "bugün YAPILMAYAN şeyler". Yasak, olmayan bir özelliği
+   * vaat etmeyi engelliyordu. 0093–0098 ile bildirim gerçekten yapıldı
+   * ve canlıda çalışıyor (öğretmen doğruladı: bildirim de geliyor, ana
+   * ekrandaki sayı da yazıyor). Yani yasağın dayandığı gerçek değişti.
+   *
+   * KİLİT GEVŞEMİYOR, YER DEĞİŞTİRİYOR. Yasağı silip yerine hiçbir şey
+   * koymamak, "sayfa bildirimden söz ediyor ama YANLIŞ söylüyor" hâlini
+   * ölçüsüz bırakırdı — ki yanlış vaat, vaat etmemekten kötüdür.
+   * Karşılığında aşağıya (8. bölüm) ROLE GÖRE KAPSAM ölçümü geldi:
+   * sayfa bildirimden söz ediyorsa, her rol için ürünün gerçekten
+   * gönderdiğini yazmak zorunda.
+   *
+   * `çevrimdışı` yasağı DURUYOR: öyle bir şey hâlâ yok. */
   const yasakli = [
     ['çevrimdışı', /çevrimdışı/i],
-    ['bildirim gönderme vaadi', /bildirim gönder/i],
     ['yapay zekâ destekli', /yapay zekâ destekli|AI destekli/i],
     ['otomatik konu önerisi', /konuları otomatik|yapay zekâ.{0,20}öner/i],
   ];
@@ -859,6 +877,117 @@ console.log('\n5. Metindeki iddialar');
     kucult(veliMetni).includes('eksik olduğu veya daha fazla çalışabileceği'),
     veliMetni.slice(0, 60) + '…',
   );
+
+  /* -------------------------------------------------------------------
+   * BİLDİRİM KAPSAMI ROLE GÖRE DOĞRU — kaldırılan yasağın yerine geçen
+   * ölçüm. Yukarıda (`yasakli` listesinin başındaki not) gerekçesi
+   * yazılı: bildirim artık var, o yüzden "söyleme" yasağı yerini
+   * "DOĞRU söyle" şartına bıraktı.
+   *
+   * ÜÇ KAPSAM BİRBİRİNDEN FARKLI ve bu bilerek (0093–0096):
+   *
+   *   öğrenci  → beş olay
+   *   veli     → YALNIZ öğretmen mesajı, içeriği GÖRÜNMEDEN
+   *   öğretmen → gelen mesaj, AD ve içerik GÖRÜNMEDEN
+   *
+   * Bir rolün kapsamını ötekine yazmak, gelmeyecek bildirim için söz
+   * vermek olur. Ölçüm bu yüzden hem "var mı" hem "fazlası var mı" diye
+   * bakıyor.
+   * ----------------------------------------------------------------- */
+  const bolumMetni = (desen) =>
+    sayfa.evaluate((d) => {
+      const b = [...document.querySelectorAll('h2')].find((h) =>
+        new RegExp(d).test(h.textContent || ''),
+      );
+      return (b?.closest('section')?.innerText ?? '').replace(/\s+/g, ' ');
+    }, desen);
+
+  const ogrenciMetni = await bolumMetni('Kendi gelişim yolculuğunun farkında');
+  const ogretmenMetni = await bolumMetni('sınıfın genel ritmini');
+
+  bak(
+    'öğrenci ve öğretmen bölümleri bulundu',
+    ogrenciMetni.length > 200 && ogretmenMetni.length > 200,
+    `${ogrenciMetni.length} / ${ogretmenMetni.length} karakter`,
+  );
+
+  /* ÖĞRENCİ — BEŞ OLAYIN HEPSİ YAZILI.
+   * Liste ürünün gerçekten kuyrukladıklarıyla birebir: yeni ödev
+   * (0093), son tarih (0093), puan (0093), mesaj (0093), duyuru (0094).
+   * Biri silinirse öğrenci gelen bildirimi beklemiyor olur; altıncısı
+   * eklenirse gelmeyen bildirim beklenir. */
+  const ogrenciOlaylari = [
+    // Cümle başında olduğu için büyük harf: desen ikisini de kabul
+    // ediyor. İlk yazımda yalnız küçük harf vardı ve ölçüm kırmızı
+    // döndü — metin doğruydu, desen yanlıştı.
+    ['yeni ödev', /[Yy]eni ödev verildiğinde/],
+    ['son tarih', /son tarih yaklaştığında/],
+    ['puan', /puanı hesaplandığında/],
+    ['mesaj ve duyuru', /mesaj ya da duyuru geldiğinde/],
+  ];
+  for (const [ad, kalip] of ogrenciOlaylari) {
+    bak(`öğrenci bildirimi: "${ad}" yazılı`, kalip.test(ogrenciMetni));
+  }
+
+  /* ANA EKRAN KOŞULU — KISITIN KENDİSİ ÖLÇÜLÜYOR.
+   * iPhone'da bildirim yalnız ana ekrana eklenmiş uygulamada çalışıyor.
+   * Bunu yazmamak, gelmeyen bildirimi aratmak olurdu; "daha temiz
+   * dursun" diye silinmesin diye ölçülüyor. */
+  bak(
+    'ana ekrana ekleme koşulu öğrenci bölümünde yazılı',
+    /ana ekranına eklendiğinde çalışır/.test(ogrenciMetni),
+  );
+  bak(
+    'ana ekrana ekleme koşulu veli bölümünde de yazılı',
+    /ana ekranına eklendiğinde çalışır/.test(veliMetni),
+  );
+
+  /* VELİ — KAPSAM DAR, İÇERİK GİZLİ.
+   * İkinci ölçüm ödeme gizliliği kuralının da karşılığı: kilit
+   * ekranında okunabilen mesaj, yanındaki kişinin de okuyabileceği
+   * mesajdır. */
+  bak(
+    'veli bildirimi: öğretmen mesajı yazılı',
+    /Öğretmen mesaj yazdığında velinin telefonuna bildirim düşer/.test(veliMetni),
+  );
+  bak(
+    'veli bildirimi: MESAJIN KENDİSİ görünmediği yazılı',
+    /Mesajın kendisi bildirimde görünmez/.test(veliMetni),
+  );
+  bak(
+    'veli bölümü öğrencinin olaylarını VAAT ETMİYOR',
+    !/yeni ödev verildiğinde|son tarih yaklaştığında|puanı hesaplandığında/.test(veliMetni),
+  );
+
+  /* ÖĞRETMEN — AD DA İÇERİK DE YOK (0096, öğretmenin kendi kararı). */
+  bak(
+    'öğretmen bildirimi: gelen mesaj yazılı',
+    /mesaj yazdığında öğretmenin telefonuna bildirim düşer/.test(ogretmenMetni),
+  );
+  bak(
+    'öğretmen bildirimi: AD ve içerik görünmediği yazılı',
+    /Kimden geldiği ve mesajın içeriği bildirimde görünmez/.test(ogretmenMetni),
+  );
+
+  /* BASILI ÇİZELGE — veli bölümünde ve gerçeği söylüyor (0091–0092):
+   * öğrenci başına bir A4, altında veli kodu ve kurulum yönergesi. */
+  bak('veli bölümünde Ödev Çizelgesi maddesi var', /Ödev Çizelgesi/.test(veliMetni));
+  bak(
+    'çizelgenin veli kodu taşıdığı yazılı',
+    /velinin giriş kodu/.test(veliMetni),
+  );
+
+  /* YENİ YASAKLAR — bildirimin TAŞIMADIĞI şeyler.
+   * Sayfa bir gün "ödeme hatırlatması da gider" ya da "kimden geldiğini
+   * görürsünüz" derse, ürün öyle çalışmadığı için yanlış söylemiş olur. */
+  const bildirimYasaklari = [
+    ['bildirimde ödeme imâsı', /ödeme.{0,30}bildirim|bildirim.{0,30}ödeme/i],
+    ['bildirimde gönderenin adı imâsı', /bildirimde.{0,20}(kimden geldiği|gönderenin adı) görün(ür|ebilir)/i],
+    ['bildirimde mesaj metni imâsı', /mesaj(ın|ı)? (içeriği|kendisi).{0,20}bildirimde görün(ür|ebilir)/i],
+  ];
+  for (const [ad, kalip] of bildirimYasaklari) {
+    bak(`"${ad}" YOK`, !kalip.test(metin));
+  }
 
   /* -------------------------------------------------------------------
    * BİRLEŞİK BÖLÜM — İKİ BÖLÜM TEK BAŞLIKTA.
