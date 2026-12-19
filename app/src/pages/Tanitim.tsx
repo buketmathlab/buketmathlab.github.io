@@ -780,14 +780,20 @@ function Ogretmen() {
             'Konu Alanları',
             'Sınıfın hangi matematik konularında gelişime ihtiyaç duyduğunu görür.',
           ],
-          /* ÖĞRETMENİN BİLDİRİMİ — AD DA İÇERİK DE YOK (0096).
-             Öğretmenin kendi kararıydı: telefon öğretmenler odasında
-             masada olabilir ve yazışmanın KİME ait olduğu da kişisel
-             veri. Cümlenin ikinci yarısı bu yüzden maddenin süsü değil,
-             ürünün ölçülen davranışı — denetim onu ayrıca arıyor. */
+          /* ÖĞRETMENİN BİLDİRİMİ.
+             "Kimden geldiği ve mesajın içeriği bildirimde görünmez"
+             cümlesi BU TURDA ÇIKTI — öğretmenin talimatı: "Detayına
+             gerek yok."
+
+             ÜRÜN DEĞİŞMEDİ, YALNIZ BROŞÜR SUSTU. Ad ve içerik hâlâ
+             bildirimde görünmüyor (0096) ve bu kişinin izin verdiği
+             yerde — uygulamanın içindeki Bildirimler kartında — yazılı.
+             Güvencenin ölçümü de orada duruyor
+             (`bildirim-denetimi.mjs`, "ad ve metnin görünmeyeceği önden
+             söyleniyor"). Tanıtım sayfası bir kullanım yönergesi değil. */
           [
             'Gelen Mesajdan Haberdar',
-            'Bir öğrenci ya da veli mesaj yazdığında öğretmenin telefonuna bildirim gelir. Kimden geldiği ve mesajın içeriği bildirimde görünmez; öğretmen uygulamadan okur.',
+            'Bir öğrenci ya da veli mesaj yazdığında öğretmenin telefonuna bildirim gelir.',
           ],
         ]}
       />
@@ -907,18 +913,22 @@ function Veli() {
             'Doğru Zamanda Destek',
             'Bu görünürlük, öğrencinin ihtiyaç duyduğu desteğin doğru zamanda verilmesine yardımcı olur.',
           ],
-          /* VELİNİN BİLDİRİMİ — YALNIZ MESAJ, VE İÇERİK YOK (0095).
+          /* VELİNİN BİLDİRİMİ — YALNIZ MESAJ (0095).
              Kapsam öğrencininkinden DAR ve bu bilerek: veliye ödev,
              puan ya da duyuru bildirimi gitmiyor. Buraya öğrencinin
              listesini yazmak, gelmeyecek bildirim için söz vermek
-             olurdu.
+             olurdu — denetim onu ayrıca yasaklıyor.
 
-             İçeriğin görünmemesi ödeme gizliliği kuralının da karşılığı:
-             kilit ekranında okunabilen bir mesaj, yanındaki kişinin de
-             okuyabileceği bir mesajdır. */
+             "Mesajın kendisi bildirimde görünmez" cümlesi BU TURDA
+             ÇIKTI — öğretmenin talimatı: "Detayına gerek yok."
+             Ürün değişmedi: mesaj metni hâlâ bildirime girmiyor
+             (ödeme gizliliği kuralının da karşılığı) ve bu, velinin
+             izin verdiği yerde — uygulamadaki Bildirimler kartında —
+             yazılı. Ölçümü de orada (`bildirim-denetimi.mjs`,
+             "mesaj metninin gelmeyeceği yazılı"). */
           [
             'Mesajdan Anında Haberdar',
-            'Öğretmen mesaj yazdığında velinin telefonuna bildirim gelir. Mesajın kendisi bildirimde görünmez; veli uygulamadan okur. Bildirimler, uygulama telefonun ana ekranına eklendiğinde çalışır.',
+            'Öğretmen mesaj yazdığında velinin telefonuna bildirim gelir. Bildirimler, uygulama telefonun ana ekranına eklendiğinde çalışır.',
           ],
           /* BASILI ÇİZELGE (0091–0092). Uygulamaya hiç girmeyen veliye
              de ulaşan tek kanal bu, o yüzden veli bölümünde. Metin

@@ -950,10 +950,20 @@ console.log('\n5. Metindeki iddialar');
     'veli bildirimi: öğretmen mesajı yazılı',
     /Öğretmen mesaj yazdığında velinin telefonuna bildirim gelir/.test(veliMetni),
   );
-  bak(
-    'veli bildirimi: MESAJIN KENDİSİ görünmediği yazılı',
-    /Mesajın kendisi bildirimde görünmez/.test(veliMetni),
-  );
+  /* ⚠ "MESAJIN KENDİSİ GÖRÜNMEZ" ÖLÇÜMÜ KALDIRILDI — öğretmenin
+   * talimatı: "Detayına gerek yok."
+   *
+   * Satır şuydu:
+   *     /Mesajın kendisi bildirimde görünmez/.test(veliMetni)
+   *
+   * GÜVENCE ÖLÇÜSÜZ KALMIYOR, ÖLÇÜLDÜĞÜ YER DEĞİŞMİYOR BİLE: mesaj
+   * metni hâlâ bildirime girmiyor ve bu, velinin izin verdiği yerde —
+   * uygulamadaki Bildirimler kartında — yazılı. Kilidi orada duruyor:
+   * `bildirim-denetimi.mjs` → "mesaj metninin gelmeyeceği yazılı".
+   *
+   * Kalkan şey yalnız tanıtım sayfasındaki tekrar. Aşağıdaki
+   * "bildirimde mesaj metni imâsı" YASAĞI duruyor, yani sayfa bir gün
+   * TERSİNİ söylerse denetim yine kırılır. */
   /* CÜMLE BAŞI BÜYÜK HARF — PROVANIN YAKALADIĞI KÖR NOKTA.
    *
    * Desen önce yalnız küçük harfliydi. Provada veli maddesini
@@ -977,10 +987,16 @@ console.log('\n5. Metindeki iddialar');
     'öğretmen bildirimi: gelen mesaj yazılı',
     /mesaj yazdığında öğretmenin telefonuna bildirim gelir/.test(ogretmenMetni),
   );
-  bak(
-    'öğretmen bildirimi: AD ve içerik görünmediği yazılı',
-    /Kimden geldiği ve mesajın içeriği bildirimde görünmez/.test(ogretmenMetni),
-  );
+  /* ⚠ "AD VE İÇERİK GÖRÜNMEZ" ÖLÇÜMÜ KALDIRILDI — aynı talimat.
+   *
+   * Satır şuydu:
+   *     /Kimden geldiği ve mesajın içeriği bildirimde görünmez/
+   *       .test(ogretmenMetni)
+   *
+   * Ürün değişmedi (0096: ad da içerik de bildirime girmiyor) ve
+   * güvencenin kilidi `bildirim-denetimi.mjs` içinde duruyor:
+   * "ad ve metnin görünmeyeceği önden söyleniyor". Tanıtım sayfası bir
+   * kullanım yönergesi değil; yönerge, izin verilen ekranda. */
 
   /* BASILI ÇİZELGE — veli bölümünde ve gerçeği söylüyor (0091–0092):
    * öğrenci başına bir A4, altında veli kodu ve kurulum yönergesi. */
