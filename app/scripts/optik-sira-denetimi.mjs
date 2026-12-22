@@ -138,6 +138,59 @@ for (const [rol, yol] of [['ogrenci', '/ogrenci/odev/a1'], ['ogretmen', '/ogretm
   await b.close();
 }
 
+console.log('--- O6. İŞARETLER SAYFA YENİLENİNCE DURUYOR MU (0099) ---');
+{
+  /*
+   * CANLIDA YAŞANAN OLAY. 9C'den bir öğrenci: "Ödevimi işaretledim
+   * sayfalarıda yükledim, 78 soruda kendi boşlarım hariç hepsi işaretli
+   * ama gönder demeden önce 78 boşun var diyo… 3 kere denedim kabul
+   * etmiyor." 78, ödevin TOPLAM soru sayısı.
+   *
+   * Sebep: işaretler yalnız React durumundaydı. iPhone, fotoğraf
+   * seçicisi açıkken arka plandaki sayfayı bellekten atıyor; dönüşte
+   * sayfa sıfırdan kuruluyor ve bütün işaretler gidiyor.
+   *
+   * `page.reload()` tam olarak o anı taklit ediyor. Düzeltmeden önce bu
+   * blok KIRMIZI: yenilemeden sonra sayaç "0/78" diyor.
+   */
+  const { b, p } = await ac({ rol: 'ogrenci', yol: '/ogrenci/odev/a1', en: 390, soru: 78 });
+  const sayac = () => p.locator('.sk-sayi').first().innerText();
+
+  const isaretli = [1, 2, 7, 40, 78];
+  for (const no of isaretli) {
+    await p.getByRole('button', { name: `${no}. soru, A şıkkı`, exact: true }).click();
+  }
+  const once = await sayac();
+  (once.trim() === '5/78 soru işaretlendi' ? tamam : bozuk)(`yenilemeden önce: ${once.trim()}`);
+
+  await p.reload({ waitUntil: 'networkidle' });
+  await p.waitForTimeout(600);
+
+  const sonra = await sayac();
+  (sonra.trim() === '5/78 soru işaretlendi' ? tamam : bozuk)(
+    `YENİLEMEDEN SONRA: ${sonra.trim()} — emek kaybolmuyor`,
+  );
+
+  /* HANGİ soruların işaretli olduğu da korunmalı: sayı tutup şıklar
+     kaymasaydı öğrenci yanlış cevapla gönderirdi. */
+  const secili = [];
+  for (const no of isaretli) {
+    const d = p.getByRole('button', { name: `${no}. soru, A şıkkı`, exact: true });
+    if ((await d.getAttribute('aria-pressed')) === 'true') secili.push(no);
+  }
+  (secili.join(',') === isaretli.join(',') ? tamam : bozuk)(
+    `aynı sorular ve aynı şıklar geri geldi (${secili.join(',') || 'HİÇBİRİ'})`,
+  );
+
+  /* SESSİZ GERİ YÜKLEME YOK: öğrenci hazır bulduğu işaretlere
+     "ben mi yaptım" demesin. */
+  ((await p.getByText('Önceki işaretlerin geri yüklendi').count()) === 1 ? tamam : bozuk)(
+    'geri yükleme öğrenciye haber veriliyor',
+  );
+
+  await b.close();
+}
+
 console.log('');
 if (hata) {
   console.log(`OPTİK SIRA DENETİMİ BAŞARISIZ — ${hata} sapma`);

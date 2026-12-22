@@ -5,6 +5,7 @@ import { buCihazinYazdirmaAdimi } from '@/lib/yazdirma-yonergesi';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { bosCevapUyarisi, type BosCevapUyarisi } from '@/lib/bos-cevap-uyarisi';
+import { taslakOku, taslakSil, taslakYaz } from '@/lib/teslim-taslagi';
 import { Card } from '@/components/ui/Card';
 import { Tag } from '@/components/ui/Tag';
 import { AsyncBoundary } from '@/components/ui/Durumlar';
@@ -74,7 +75,22 @@ export function OdevTeslim() {
   const dosya = useDosyaAc();
   const git = useNavigate();
 
-  const [cevaplar, setCevaplar] = useState<Record<number, string>>({});
+  /*
+   * İŞARETLER CİHAZDAN GERİ GELİYOR (0099).
+   *
+   * Eskiden `useState({})` idi ve sayfa bir kez yenilenince bütün
+   * işaretler siliniyordu. 9C'den bir öğrenci 78 soruyu işaretledi,
+   * fotoğraf seçmek için uygulamadan çıktı, telefon arka plandaki
+   * sayfayı bellekten attı ve dönüşte uygulama "78 boş" dedi. Üç kez
+   * denemiş. Emek orada kayboluyordu.
+   *
+   * Taslak MOUNT'TA BİR KEZ okunuyor: `useState`'in tembel ilk değeri
+   * her çizimde değil, yalnız kurulumda koşuyor. Not da aynı okumadan
+   * türüyor, ikinci bir okuma yok.
+   */
+  const [ilkTaslak] = useState(() => taslakOku(id));
+  const [cevaplar, setCevaplar] = useState<Record<number, string>>(ilkTaslak);
+  const geriYuklenen = Object.keys(ilkTaslak).length;
   const [fotoHatasi, setFotoHatasi] = useState<string | null>(null);
   const [gonderiyor, setGonderiyor] = useState(false);
   // Çözüm sayfaları (0054). 0078'den beri TEK YOL: her ödev sayfa sayfa
@@ -331,6 +347,10 @@ export function OdevTeslim() {
       // Puanı ve cevap anahtarını sunucudan yeniden okuyoruz. Ekranda kendi
       // hesabımızı göstermiyoruz: puanı hesaplayan yer sunucu, gösterilen
       // sayı da oradan gelmeli.
+      // TASLAK YALNIZ BAŞARIDAN SONRA SİLİNİYOR (0099). Hata yolunda
+      // silseydik, ağ düşen öğrenci 78 işareti yeniden girerdi — yani
+      // düzeltilen kusur başka bir kapıdan geri gelirdi.
+      taslakSil(id);
       yenile();
       setSayfalar([]);
       const not = oncedenYuklenenMetni(onceden);
@@ -399,9 +419,15 @@ export function OdevTeslim() {
               const y = { ...c };
               if (sik === null) delete y[no];
               else y[no] = sik;
+              // HER İŞARETTE YAZILIYOR (0099). "Kaydet" düğmesi yok:
+              // olsaydı basmayan öğrenci yine kaybederdi. Yazma
+              // başarısız olursa sessiz geçiliyor — taslak tutulamaması
+              // ödev göndermeyi engellemez.
+              taslakYaz(id, y);
               return y;
             })
           }
+          geriYuklenen={geriYuklenen}
           sinir={sinir}
           sinirHazir={sinirHazir}
           sayfalar={sayfalar}
@@ -465,6 +491,13 @@ type IcerikProps = {
   onayEksik: boolean;
   onPdf: (yol: string) => void;
   onGeri: () => void;
+  /**
+   * Taslaktan geri yüklenen işaret sayısı (0099); 0 ise not çizilmiyor.
+   * SESSİZ GERİ YÜKLEME YAPILMIYOR: işaretleri hazır bulan öğrenci
+   * "ben mi işaretlemiştim" diye tereddüt eder ve emin olmak için
+   * hepsini yeniden gözden geçirir.
+   */
+  geriYuklenen: number;
   /** Öğretmenin yazdığı Ewalu cümleleri (0032); boşsa varsayılanlar. */
   ozelCumleler: OzelCumleler;
   /** Sınıf/seviye ortalaması (0047); ulaşılamazsa null, kart çizilmez. */
@@ -494,6 +527,7 @@ function OdevIcerigi({
   onayEksik,
   onPdf,
   onGeri,
+  geriYuklenen,
   ozelCumleler,
   kiyas,
 }: IcerikProps) {
@@ -658,6 +692,11 @@ function OdevIcerigi({
                 <Tag tur={bosSayisi === 0 ? 'basari' : 'bilgi'}>
                   <span className="sk-sayi">{`${soruSayisi - bosSayisi}/${soruSayisi} soru işaretlendi`}</span>
                 </Tag>
+                {/* 0099 — GERİ YÜKLEME HABER VERİLİYOR. Sessizce doldurulmuş
+                    bir optik, öğrenciye "ben mi yaptım" dedirtir. */}
+                {geriYuklenen > 0 && (
+                  <Tag tur="bilgi">Önceki işaretlerin geri yüklendi</Tag>
+                )}
               </div>
               <SikListesi sutun={2}>
                 {Array.from({ length: soruSayisi }, (_, i) => i + 1).map((no) => (
